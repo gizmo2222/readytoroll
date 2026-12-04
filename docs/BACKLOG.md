@@ -31,9 +31,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | done 2026-12-04 |
 | B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | done 2026-12-04 (VA split out as B38) |
 | B38 | Virginia state-form print: needs-decision. doe.virginia.gov answers 403 to every automated fetch, so the VDOE 45-Hour Parent/Teen Driving Guide log could not be checked. Recommendation: Nick downloads the guide (doe.virginia.gov, showpublisheddocument 55134) into `docs/`, then a session adds `FORMS.VA` from it; until then VA prints the generic record | B7 | S | 2 | needs-decision |
-| B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | todo |
-| B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | todo |
-| B10 | Forgotten-start backfill ("I started 20 minutes ago") and GPS gaps drawn as gaps, not straight lines | R7 | S | 2 | todo |
+| B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | done 2026-12-04 |
+| B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | done 2026-12-04 |
+| B10 | Forgotten-start backfill ("I started 20 minutes ago") and GPS gaps drawn as gaps, not straight lines | R7 | S | 2 | done 2026-12-04 |
 | B11 | Road-type and instructor tags (highway, city, rural, parking; professional lesson) in `TAG_LABELS` and the entry forms | R8 | S | 2 | todo |
 | B12 | Reminders without a server: an `.ics` download of weekly drive slots, plus an in-app nudge on open that backs off after a few ignored | R9 | S | 2 | todo |
 | B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | todo |
@@ -105,6 +105,19 @@ Deploy runs for the B4, B5 and B6 merges all went green (`gh run list`, run 4732
 **Batch 2026-12-04 (B7, three steps).** 317 tests pass on master (one worker crash in `sync-server.spec.js` on the first run; the rerun passed 317/317).
 Deploy runs for the three B7 merges all went green (`gh run list`, run 47334343828 last).
 
+**B8 (2026-12-04; commit a74c362, merge 44afa94).** `undoStack` replaces `undoSession`: every drive deleted while the undo toast is open
+stays on the stack, each delete restarts the 5 s timer, and one Undo restores them all ("2 sessions restored"). Toasts queue behind it
+as before. Tests in `tests/history.spec.js`.
+
+**B9 (2026-12-04; commit c596042, merge 4c4f6b9).** `preDriveHTML()` puts `#pre-check` under the idle drive buttons: phone down (links to
+Apple 108384 Driving Focus and Google 9069335 Do Not Disturb), supervisor (follows the idle chip pick) and screen on (locked ticked when
+`navigator.wakeLock` exists). `preChecks` is in memory only and resets at `startDrive`. Tests in `tests/home-drive.spec.js`.
+
+**B10 (2026-12-04; commit 6cdfacc, merge 5a3b9c3).** Live panel `#backfill` ("Forgot to tap Start?", 5-30 min chips, `backfillStart`) moves the
+start back from `tappedAt`, clamped to the newest saved drive's end; `tappedAt`/`backfillMin` are dropped at stop. `routeSegments` (`GAP_METERS`
+500) splits the route at jumps; drive map (`driveSegs`) and detail map draw segments, distance still counts the jump. Tests in `tests/drive-lifecycle.spec.js`.
+**Batch 2026-12-04 (B8-B10).** 324 tests pass on master. Deploy runs for the B8 and B9 merges went green (`gh run list`, run 47336203383);
+the B10 run 47337370569 was still in progress when the ledger was written.
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
