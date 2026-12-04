@@ -27,7 +27,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B2 | Home pace and projected finish ("At 3.2 h a week you finish around 14 Mar"; on track vs need X h/wk against `goalDate`) in place of the tiles that repeat the ring's "left" numbers | R4, research 4, review 6/27/36/45/48 | S | 3 | done 2026-12-04 |
 | B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | done 2026-12-04 |
 | B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | done 2026-12-04 |
-| B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | todo |
+| B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | done 2026-12-04 |
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | todo |
 | B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | todo |
 | B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | todo |
@@ -79,6 +79,11 @@ B6 (`nightOffsetMin`) should update the "Night hours start at sunset" wording in
 **B4 (2026-12-04, c007c3b, merge 24ac3f9).** `backupLineHTML` (`#backup-line`, home only, not the first-run panel) says
 "Synced 2 h ago" / "Changes waiting to sync" when sync is on, else "Last export 23 days ago" or "Not backed up yet"; stale
 (amber, "Back up now", opens Settings) after 14 days. New device-only `syncedAt` and `lastExportAt` (JSON export only). B9/B12 can reuse `fmtAgo`.
+
+**B5 (2026-12-04, 7d7ba02, merge 5dd34d1).** `settings.supervisors` `[{id,name,license,updatedAt,removed?}]`: Settings card
+(`#sup-card`), manual select (`#m-sup-pick`, an unknown typed name joins the list), quick-add and drive-idle chips (`#drive-sup`);
+drives keep `supervisorId` plus copied strings. Synced in the sealed blob (`mergeSupervisors`, newer `updatedAt` wins, removals stay
+as tombstones) and merged on import; `parentSummary` untouched. For B9: the idle pick saves device-only `settings.lastSupervisorId`, which `startDrive` copies.
 
 ## How the L items split
 
