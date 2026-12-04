@@ -70,7 +70,7 @@ function audit(screen) {
     // emoji-only text has no contrast requirement
     if (ratio < need && /[A-Za-z0-9]/.test(el.textContent)) issues.push({ kind: 'contrast', el: label(el), ratio: +ratio.toFixed(2), need, size });
   }
-  for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="tab"], [onclick]')) {
+  for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="tab"], [data-click]')) {
     if (!visible(el)) continue;
     const r = el.getBoundingClientRect();
     if ((r.width < 44 || r.height < 44) && !['checkbox', 'radio', 'range'].includes(el.type) && el.tagName !== 'A')
