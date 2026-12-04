@@ -70,6 +70,60 @@ test('California form prints the skill-code legend and day and night hours with 
   expect(html).not.toContain('no supervisor licence number');
 });
 
+test('Texas form prints DES150N lessons, day and night hours, and flags days over the 2-hour cap', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'TX', driverName: 'Ana' }, sessions: [
+    ...OH_DRIVES(),
+    sess({ id: 't3', startTime: '2026-10-03T19:00:00.000Z', duration: 40, supervisorLicense: 'TX9' }),
+    sess({ id: 't4', startTime: '2026-10-04T19:00:00.000Z', duration: 60, tags: ['instruction'] }),
+  ] });
+  const html = await printForm(page);
+  for (const s of ['<title>DES150N', 'Driver Education 30 Hour Behind the Wheel Log', 'Expressway / freeway', '521.222(d)(2)',
+    "Adult's signature and DL #", 'Parent / guardian signature', 'DE-964', '20 hours day and 10 hours night minimum'])
+    expect(html).toContain(s);
+  const log = html.split('<tbody>')[2].split('</tbody>')[0];
+  expect((log.match(/<tr>/g) || [])).toHaveLength(3); // the instruction-tagged drive is left out
+  expect(log).toContain('Pat &lt;b&gt;Parent&lt;/b&gt; · AB123456');
+  expect(log).toContain('2:00 PM – 3:10 PM');
+  // 10/03 has 95 + 40 = 135 minutes; counted at 2 h a day: 70 + 120 = 190
+  expect(html).toContain('1 day has more than 2 hours logged. Counting at most 2 hours a day gives 3 h 10 m.');
+});
+
+test('Minnesota form prints minutes, both hour options and the template-only warning', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'MN' }, sessions: OH_DRIVES() });
+  const html = await printForm(page);
+  for (const s of ['accepts only its own log template', '3,000 minutes', '2,400 minutes', '900 minutes',
+    'Signature of primary driving supervisor', 'dvs-supervised-driving-log.pdf'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html)).toEqual([['10/01/2026', '70', '0', '70', ''], ['10/03/2026', '30', '65', '95', '']]);
+  const foot = html.split('<tfoot>')[1];
+  expect([...foot.matchAll(/<td class="num">(\d+)<\/td>/g)].map(m => m[1])).toEqual(['100', '65', '165']);
+  expect(foot).toContain('Total driving hours:</strong> 2.8');
+});
+
+test('Indiana form prints State Form 54706 log, the supervisor checkboxes and both signature rows', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'IN', driverName: 'Lee' }, sessions: OH_DRIVES() });
+  const html = await printForm(page);
+  for (const s of ['<title>State Form 54706', 'Log of Supervised Driving Practice', 'IC 9-24-3-2.5', 'Bioptic driver',
+    'Department of Child Services', 'penalty of perjury', 'Signature of parent or legal guardian', 'Signature of applicant'])
+    expect(html).toContain(s);
+  expect((html.match(/&#9744;/g) || [])).toHaveLength(6);
+  expect(tbodyRows(html)).toEqual([['10/01/2026', '1', '10', '0', '0'], ['10/03/2026', '0', '30', '1', '5']]);
+});
+
+test('Florida form prints HSMV 71143 with the notary block and a 12-month supporting log', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'FL', driverName: 'Kai' }, sessions: [
+    ...OH_DRIVES(), sess({ id: 'old1', startTime: '2025-09-01T19:00:00.000Z', duration: 60, supervisor: 'Old Drive' }),
+  ] });
+  const html = await printForm(page);
+  for (const s of ['<title>HSMV 71143', 'Certification of Driving Experience of a Minor', 's. 322.05(3)', 'State of Florida, County of',
+    'Notary Public or driver licence examiner', 'Date of birth', '1 drive is older than 12 months and left out.'])
+    expect(html).toContain(s);
+  const rows = tbodyRows(html);
+  expect(rows).toHaveLength(2);
+  expect(html).not.toContain('Old Drive');
+  expect(html).toContain('(2 h 45 m)');
+});
+
 test('form log leaves out category-only drives and has no warning when every licence is filled in', async ({ page }) => {
   await openApp(page, { settings: { state: 'OH' }, sessions: [
     sess({ id: 'c1', startTime: '2026-10-01T21:00:00.000Z', duration: 60, supervisorLicense: 'X1' }),

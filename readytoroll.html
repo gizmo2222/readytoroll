@@ -3905,6 +3905,92 @@ const FORMS={
   <tbody>${body}</tbody>
   <tfoot><tr><td colspan="2"><strong>Total practice time</strong> (${fmtHM(t.total)})</td><td class="num">${fH(t.day)}</td><td class="num">${fM(t.day)}</td><td class="num">${fH(t.night)}</td><td class="num">${fM(t.night)}</td><td colspan="2"></td></tr></tfoot></table>`;
     }},
+  TX:{code:'DES150N',rev:'12/2024',button:'Print TX 30-hour log',title:'Driver Education 30 Hour Behind the Wheel Log',
+    url:'https://www.tdlr.texas.gov/driver/files/DES150N-Texas-30-Hour-Behind-the-Wheel-Log.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows);
+      // Only 2 hours of behind-the-wheel practice a day count
+      const perDay={};rows.forEach(r=>{const k=fmtFormDate(r.s.startTime);perDay[k]=(perDay[k]||0)+r.total;});
+      const over=Object.values(perDay).filter(m=>m>120).length;
+      const counted=Object.values(perDay).reduce((a,m)=>a+Math.min(120,m),0);
+      const lessons=[['Getting ready, starting, motion, stopping',2],['Moving, stopping, steering, knowing where you are',3],['Backing',1],['Turning, lane position, visual skills',4],['Searching intended path',3],['Parking',1],['Turnabouts',2],['Multiple lane roadways',4],['City driving',5],['Expressway / freeway',5]];
+      const body=rows.map(r=>`<tr><td></td><td>${fmtFormDate(r.s.startTime)}</td><td>${fmtFormTime(r.s.startTime)}${r.s.endTime?' – '+fmtFormTime(r.s.endTime):''}</td>`+
+        `<td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td><td>${esc(r.s.supervisor||'')}${r.s.supervisorLicense?' · '+esc(r.s.supervisorLicense):''}</td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Texas driver education: 30 hours behind the wheel with a parent or adult, at least 10 of them at night</p>
+  <div class="ff-grid">${formField("Student's name",settings.driverName)}${formField('DL #')}</div>
+  <table class="form-table"><thead><tr><th>Lesson topic</th><th>Lesson time</th></tr></thead>
+  <tbody>${lessons.map(([l,h])=>`<tr><td>${l}</td><td class="num">${h} h</td></tr>`).join('')}</tbody></table>
+  <p>Write the lesson topic practiced in each session. Only 2 hours of behind-the-wheel practice a day count, and the supervising adult must qualify under Transportation Code 521.222(d)(2).</p>
+  ${over?`<p class="form-warn">${over} day${over===1?'':'s'} ha${over===1?'s':'ve'} more than 2 hours logged. Counting at most 2 hours a day gives ${fmtHM(counted)}.</p>`:''}
+  <table class="form-table"><thead><tr><th>Practice session (lesson topic)</th><th>Date</th><th>Time (am/pm)</th><th>Daytime hours</th><th>Nighttime hours</th><th>Adult's signature and DL #</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="3"><strong>Total</strong> (${fmtHM(t.total)}) — 20 hours day and 10 hours night minimum</td><td class="num">${fmtHM(t.day)}</td><td class="num">${fmtHM(t.night)}</td><td></td></tr></tfoot></table>
+  <p class="attest">Certification: the parent or guardian certifies that this record is true and that the student completed 30 hours of behind-the-wheel instruction, 10 of them at night. A student aged 18 or older signs for themselves.</p>
+  <div class="sig"><div class="sig-line">Parent / guardian signature</div><div class="sig-line">Date</div></div>
+  <p>Bring this log with the DE-964 certificate to the driver licence office.</p>`;
+    }},
+  MN:{code:'DVS Supervised Driving Log',rev:'06/2021',button:'Print MN driving log',title:'Supervised Driving Log',
+    url:'https://assets.dps.mn.gov/files/dvs/dvs-supervised-driving-log.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows);
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td class="num">${r.day}</td><td class="num">${r.night}</td><td class="num">${r.total}</td><td></td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-warn">Minnesota accepts only its own log template. Use this page as a worksheet and copy the entries onto the official form.</p>
+  <div class="ff-grid">${formField("Student's name",settings.driverName)}</div>
+  <p>Log 50 hours (3,000 minutes), 15 of them at night (900 minutes). With the certificate from the supplemental parent class, 40 hours (2,400 minutes) with 15 at night (900 minutes).</p>
+  <table class="form-table"><thead><tr><th>Date</th><th>Day minutes</th><th>Night minutes</th><th>Total minutes</th><th>Skills practiced</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td><strong>Totals</strong></td><td class="num">${t.day}</td><td class="num">${t.night}</td><td class="num">${t.total}</td><td><strong>Total driving hours:</strong> ${(t.total/60).toFixed(1)}</td></tr></tfoot></table>
+  <p class="attest">Affirmation: the parent or guardian supervised most of these hours, and the teen drove the hours listed.</p>
+  <div class="sig"><div class="sig-line">Signature of primary driving supervisor</div><div class="sig-line">Date</div></div>`;
+    }},
+  IN:{code:'State Form 54706',rev:'R5 / 8-24',button:'Print State Form 54706',title:'Log of Supervised Driving Practice',
+    url:'https://forms.in.gov/Download.aspx?id=9758',
+    render(f){
+      const rows=formDrives(),t=formSum(rows);
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td class="num">${fH(r.day)}</td><td class="num">${fM(r.day)}</td><td class="num">${fH(r.night)}</td><td class="num">${fM(r.night)}</td></tr>`).join('');
+      const box=t=>`<div class="ck">&#9744; ${t}</div>`;
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Indiana learner's permit: 50 hours of supervised driving, at least 10 of them at night (IC 9-24-3-2.5)</p>
+  <h2>Section 1 — Driving log</h2>
+  <div class="ff-grid">${formField('Driver name (last, first, middle initial)',settings.driverName)}${formField("Driver's licence number (DLN)")}</div>
+  ${box('Bioptic driver (not required to drive at night)')}
+  <table class="form-table"><thead><tr><th rowspan="2">Date (mm/dd/yyyy)</th><th colspan="2">Day drive time</th><th colspan="2">Night drive time</th></tr>
+  <tr><th>Hours</th><th>Minutes</th><th>Hours</th><th>Minutes</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td><strong>Totals</strong> (${fmtHM(t.total)})</td><td class="num">${fH(t.day)}</td><td class="num">${fM(t.day)}</td><td class="num">${fH(t.night)}</td><td class="num">${fM(t.night)}</td></tr></tfoot></table>
+  <h2>Section 2 — Affirmation and signature</h2>
+  <p class="attest">The signer affirms, under penalty of perjury, that the driver completed at least 50 hours of supervised driving, 10 of them at night, with one of these (tick one):</p>
+  ${box('A licensed driver education instructor at a licensed driving school')}${box('A certified driver rehabilitation specialist')}
+  ${box('A licensed driver aged 25 or older related to the driver by blood, marriage or legal status')}${box('A licensed driver aged 25 or older approved by the Department of Child Services')}
+  ${box('A licensed driver aged 21 or older who is the spouse of the driver')}
+  <p>Under 18, a parent or legal guardian signs. Aged 18 or older, only the driver signs.</p>
+  <div class="sig"><div class="sig-line">Signature of parent or legal guardian</div><div class="sig-line">Printed name</div><div class="sig-line">Date (mm/dd/yyyy)</div></div>
+  <div class="sig"><div class="sig-line">Signature of applicant</div><div class="sig-line">Date (mm/dd/yyyy)</div></div>`;
+    }},
+  FL:{code:'HSMV 71143',rev:'01/11',button:'Print HSMV 71143',title:'Certification of Driving Experience of a Minor',
+    url:'https://www.flhsmv.gov/pdf/forms/71143.pdf',
+    render(f){
+      const all=formDrives(),since=Date.now()-365*86400000;
+      const rows=all.filter(r=>new Date(r.s.startTime).getTime()>=since),t=formSum(rows),old=all.length-rows.length;
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td>${fmtFormTime(r.s.startTime)}</td><td>${r.s.endTime?fmtFormTime(r.s.endTime):''}</td><td>${esc(r.s.supervisor||'')}</td>`+
+        `<td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <div class="ff-grid">${formField('Minor (first, middle, last)',settings.driverName)}${formField('Date of birth')}</div>
+  <p class="attest">Certification: the undersigned parent, legal guardian or responsible adult aged 21 or older certifies that the minor named above has driven at least 50 hours in the past 12 months, 10 of them at night, as required by s. 322.05(3), Florida Statutes.</p>
+  <div class="sig"><div class="sig-line">Signature of parent, legal guardian or responsible adult</div><div class="sig-line">Print name</div></div>
+  <div class="notary">
+    <p>State of Florida, County of ______________________. Sworn to (or affirmed) and subscribed before me this ______ day of ______________, 20____, by ______________________, who is personally known to me or produced identification (type ______________, number ______________).</p>
+    <div class="sig"><div class="sig-line">Notary Public or driver licence examiner</div><div class="sig-line">Print, type or stamp commissioned name</div></div>
+  </div>
+  <h2 class="page-break">Supporting log — the past 12 months</h2>
+  <p>The certificate has no log of its own. This record backs up the hours certified above.</p>
+  ${old?`<p class="form-warn">${old} drive${old===1?' is':'s are'} older than 12 months and left out.</p>`:''}
+  <table class="form-table"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Supervising adult</th><th>Day</th><th>Night</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="4"><strong>Totals</strong> (${fmtHM(t.total)}) — at least 50 hours, 10 at night</td><td class="num">${fmtHM(t.day)}</td><td class="num">${fmtHM(t.night)}</td></tr></tfoot></table>`;
+    }},
 };
 
 function genericLogHTML(){
@@ -3941,7 +4027,7 @@ const PRINT_CSS=`body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1
   `.form-table th,.form-table td{border:1px solid #000;text-transform:none;letter-spacing:0}.form-table thead{display:table-header-group}.form-table tr{break-inside:avoid}.num{text-align:right}.form-sub{margin-top:0;color:#333}`+
   `.ff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 20px;margin:16px 0}.ff-line{border-bottom:1px solid #000;min-height:16px;font-size:12px}.ff-label{font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:#333;padding-top:2px}`+
   `.attest{line-height:1.5}.notary{margin-top:24px;border:1px solid #000;padding:12px}.seal{width:110px;height:70px;border:1px dashed #666;display:flex;align-items:center;justify-content:center;font-size:9px;color:#555}`+
-  `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}.ff-grid.legend{grid-template-columns:repeat(4,1fr);font-size:10px;line-height:1.4}@media print{button{display:none}}`;
+  `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}.ff-grid.legend{grid-template-columns:repeat(4,1fr);font-size:10px;line-height:1.4}.ck{margin:4px 0;font-size:11px}@media print{button{display:none}}`;
 
 function printLog(mode){
   const form=mode==='form'?FORMS[settings.state]:null;
