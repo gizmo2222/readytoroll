@@ -28,7 +28,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | done 2026-12-04 |
 | B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | done 2026-12-04 |
 | B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | done 2026-12-04 |
-| B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | todo |
+| B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | done 2026-12-04 |
 | B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | todo |
 | B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | todo |
 | B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | todo |
@@ -84,6 +84,14 @@ B6 (`nightOffsetMin`) should update the "Night hours start at sunset" wording in
 (`#sup-card`), manual select (`#m-sup-pick`, an unknown typed name joins the list), quick-add and drive-idle chips (`#drive-sup`);
 drives keep `supervisorId` plus copied strings. Synced in the sealed blob (`mergeSupervisors`, newer `updatedAt` wins, removals stay
 as tombstones) and merged on import; `parentSummary` untouched. For B9: the idle pick saves device-only `settings.lastSupervisorId`, which `startDrive` copies.
+
+**B6 (2026-12-04, e1a84d9).** Bad weather stays the existing `inclement` (no `badWeather`). OH `nightOffsetMin:30`: `nightMinutes`
+takes an offset, `applyNightSplit` stores `s.nightOffsetMin` on sun splits, and `resplitForState` re-splits sun drives at
+load, on a state change, after a sync merge and after import (never manual ones, never bumping `updatedAt`). MI `checkpoints`
+show in `stateRulesHTML` (`#checkpoint-card`) and `#home-checkpoint`. TX `categories` tags (`observation`, `instruction`;
+chips added by `setCategoryChips` only when the state has them) count in `computeTotals().categoryHours` and not in
+total/night/inclement, for every state (global `CATEGORY_TAGS`), so the parent view matches without new summary fields;
+`parentSummary` reqs are now pinned to total/night/inclement/note/stateName. Tests in `tests/totals.spec.js` and `tests/state-rules.spec.js`. MI numbers checked from search text only (michigan.gov answered 403); TX's 24 h classroom part is not logged.
 
 ## How the L items split
 

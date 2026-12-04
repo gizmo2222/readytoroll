@@ -109,3 +109,70 @@ test('weekly buckets start on the local Sunday', async ({ page }) => {
   const best = await page.evaluate(() => getTotals().bestWeekHours);
   expect(best).toBeCloseTo(1, 6);
 });
+
+// Ohio counts night from 30 minutes after sunset to 30 minutes before sunrise (BMV 5791).
+const COLUMBUS = [39.96, -83.0];
+// 2026-11-05 17:00–19:00 EST; sunset in Columbus is about 17:23.
+const OH_EVENING = { startTime: '2026-11-05T22:00:00.000Z', duration: 120, route: [[...COLUMBUS, 0, 0]] };
+
+test('an Ohio drive across sunset counts night from 30 minutes after sunset', async ({ page }) => {
+  await openApp(page, { settings: { state: 'OH' } });
+  const r = await page.evaluate(s => {
+    const t = new Date(s.startTime).getTime(), end = t + s.duration * 60000, [lat, lng] = s.route[0];
+    return { plain: nightMinutes(t, end, lat, lng), oh: nightMinutes(t, end, lat, lng, 30),
+      split: applyNightSplit(s), off: getReqs().nightOffsetMin };
+  }, sess(OH_EVENING));
+  expect(r.off).toBe(30);
+  expect(r.plain - r.oh).toBeGreaterThanOrEqual(29);
+  expect(r.plain - r.oh).toBeLessThanOrEqual(31);
+  expect(r.split.nightMin).toBe(r.oh);
+  expect(r.split.nightOffsetMin).toBe(30);
+  expect(r.split.nightSrc).toBe('sun');
+  // the morning side: night ends 30 minutes before sunrise (about 06:55 EST on 2026-11-06)
+  const morning = await page.evaluate(([lat, lng]) => {
+    const t = Date.parse('2026-11-06T11:00:00.000Z');   // 06:00–08:00 EST
+    return { plain: nightMinutes(t, t + 7200000, lat, lng), oh: nightMinutes(t, t + 7200000, lat, lng, 30) };
+  }, COLUMBUS);
+  expect(morning.plain - morning.oh).toBeGreaterThanOrEqual(29);
+  expect(morning.plain - morning.oh).toBeLessThanOrEqual(31);
+});
+
+test('sun-split drives are re-split for Ohio at load; manual choices and updatedAt are kept', async ({ page }) => {
+  const at = '2026-11-06T01:00:00.000Z';
+  const auto = sess({ ...OH_EVENING, id: 'auto1', nightSrc: 'sun', nightMin: 97, isNight: true, updatedAt: at });
+  const man = sess({ ...OH_EVENING, id: 'man1', nightSrc: 'manual', nightMin: 120, isNight: true, updatedAt: at });
+  await openApp(page, { settings: { state: 'OH' }, sessions: [auto, man] });
+  const r = await page.evaluate(() => ({ list: sessions, stored: JSON.parse(localStorage.getItem('rtr_sessions')) }));
+  const a = r.list.find(s => s.id === 'auto1'), m = r.list.find(s => s.id === 'man1');
+  expect(a.nightOffsetMin).toBe(30);
+  expect(a.nightMin).toBeGreaterThan(55);
+  expect(a.nightMin).toBeLessThan(80);
+  expect(a.updatedAt).toBe(at);
+  expect(r.stored.find(s => s.id === 'auto1').nightMin).toBe(a.nightMin);
+  expect(m.nightMin).toBe(120);
+  expect(m.nightOffsetMin).toBeUndefined();
+});
+
+test('changing the state re-splits sun-split drives both ways and leaves manual ones', async ({ page }) => {
+  const at = '2026-11-06T01:00:00.000Z';
+  await openApp(page, { sessions: [
+    sess({ ...OH_EVENING, id: 'auto1', updatedAt: at }),
+    sess({ ...OH_EVENING, id: 'man1', nightSrc: 'manual', nightMin: 0, isNight: false }),
+  ] });
+  const ca = await page.evaluate(() => { const s = sessions.find(x => x.id === 'auto1'); applyNightSplit(s); saveSessions(); return s.nightMin; });
+  await page.evaluate(() => navigate('settings'));
+  const setState = st => page.evaluate(st => {
+    document.getElementById('s-state').value = st; saveSettingsForm();
+    return JSON.parse(JSON.stringify(sessions));
+  }, st);
+  const oh = await setState('OH');
+  const a = oh.find(s => s.id === 'auto1');
+  expect(ca - a.nightMin).toBeGreaterThanOrEqual(29);
+  expect(ca - a.nightMin).toBeLessThanOrEqual(31);
+  expect(a.nightOffsetMin).toBe(30);
+  expect(a.updatedAt).toBe(at);
+  expect(oh.find(s => s.id === 'man1').nightMin).toBe(0);
+  const back = (await setState('CA')).find(s => s.id === 'auto1');
+  expect(back.nightMin).toBe(ca);
+  expect(back.nightOffsetMin).toBeUndefined();
+});

@@ -11,6 +11,18 @@ statute or driver manual. Hours are written as total/night (and /inclement where
 
 Requirements change. Re-check a state's source before relying on it, and update this file with the new date.
 
+## Extra per-state rules (B6)
+
+Fields in `STATE_REQS` beyond total/night, each with its source. **Date checked:** 2026-12-04.
+
+| Code | Field | App value | Source | Notes |
+|---|---|---|---|---|
+| OH | `nightOffsetMin` | 30 | [BMV 5791](https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf) (rev. 9/25) | The log form defines night as half an hour after sunset to half an hour before sunrise. The app counts a minute as night only when the sun is down 30 min before and 30 min after it. |
+| MI | `checkpoints` | 30 h incl. 2 night before Segment 2; 50 h incl. 10 night before the road test | [SOS new drivers under 18](https://www.michigan.gov/sos/license-id/new-drivers-under-18) | Matches research ref 70. The michigan.gov pages refused automated fetches (403), so this was checked against the search-result text of that page and of michigan.gov/teendriver, not the page itself. |
+| TX | `categories` | 7 h in-car observation, 7 h behind-the-wheel instruction (parent-taught), apart from the 30 h / 10 night practice | [TDLR parent-taught driver ed](https://www.tdlr.texas.gov/driver/education/parent-taught/) | Matches research ref 46. The course also has 24 h of classroom instruction, which the app does not log. Drives tagged with a category count only toward that category. |
+| PA | `inclement` | 5 | Row PA below (PennDOT Driver's Manual ch. 1) | Already in the app before B6; source confirmed present. |
+| SD | `inclement` | 10 | Row SD below (SDCL 32-12-11) | Already in the app before B6; source confirmed present. |
+
 ## Mismatches
 
 These were fixed in `STATE_REQS` on 2026-11-05 unless marked otherwise.
