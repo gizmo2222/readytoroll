@@ -23,6 +23,14 @@ Fields in `STATE_REQS` beyond total/night, each with its source. **Date checked:
 | PA | `inclement` | 5 | Row PA below (PennDOT Driver's Manual ch. 1) | Already in the app before B6; source confirmed present. |
 | SD | `inclement` | 10 | Row SD below (SDCL 32-12-11) | Already in the app before B6; source confirmed present. |
 
+## State forms (B7)
+
+`FORMS` in `readytoroll.html` lays the printed log out like these official forms (Settings → Data → the state's button, `printLog('form')`). Each print says it is not the official form and gives its URL. Certification wording is paraphrased. Fields the adult fills in (licence, address, notary) print blank.
+
+| Code | Form | Source | What the print has |
+|---|---|---|---|
+| OH | BMV 5791 Fifty Hour Affidavit, rev. 9/25 | [bmv5791.pdf](https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf) | Page 1: permit holder and eligible adult fields, the affidavit, signature and notary block. Page 2: date, supervisor name and Ohio licence #, start and end time, day and night hours and minutes (night uses the 30-minute offset), totals, the 40 day / 10 night minimum. Warns when drives lack a supervisor licence #. |
+
 ## Mismatches
 
 These were fixed in `STATE_REQS` on 2026-11-05 unless marked otherwise.
