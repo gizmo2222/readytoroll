@@ -29,7 +29,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | done 2026-12-04 |
 | B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | done 2026-12-04 |
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | done 2026-12-04 |
-| B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | todo |
+| B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | done 2026-12-04 (VA split out as B38) |
+| B38 | Virginia state-form print: needs-decision. doe.virginia.gov answers 403 to every automated fetch, so the VDOE 45-Hour Parent/Teen Driving Guide log could not be checked. Recommendation: Nick downloads the guide (doe.virginia.gov, showpublisheddocument 55134) into `docs/`, then a session adds `FORMS.VA` from it; until then VA prints the generic record | B7 | S | 2 | needs-decision |
 | B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | todo |
 | B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | todo |
 | B10 | Forgotten-start backfill ("I started 20 minutes ago") and GPS gaps drawn as gaps, not straight lines | R7 | S | 2 | todo |
@@ -93,8 +94,16 @@ chips added by `setCategoryChips` only when the state has them) count in `comput
 total/night/inclement, for every state (global `CATEGORY_TAGS`), so the parent view matches without new summary fields;
 `parentSummary` reqs are now pinned to total/night/inclement/note/stateName. Tests in `tests/totals.spec.js` and `tests/state-rules.spec.js`. MI numbers checked from search text only (michigan.gov answered 403); TX's 24 h classroom part is not logged.
 
+**B7 (2026-12-04; step 1 88805f8, merge dd9a097; step 2 6d0cadc, merge 62f4619; step 3 0c42e1a, merge 828b4de).** `printLog('form')` uses
+`FORMS[settings.state]` (OH BMV 5791, CA DMV log, TX DES150N, MN DVS log, IN SF 54706, FL HSMV 71143), else the unchanged generic record
+(`genericLogHTML`); Settings shows `#print-form-btn` only where a form exists. Forms leave out category drives, paraphrase the form text, and
+say they are not the official form; sources in `docs/state-requirements.md`. Tests in `tests/forms.spec.js`. VA not built: see B38.
+
 **Batch 2026-12-04 (B4-B6).** 306 tests pass on master (a worker crash in `sync-server.spec.js` once under load; rerun alone, 22/22).
 Deploy runs for the B4, B5 and B6 merges all went green (`gh run list`, run 47329921912 last).
+
+**Batch 2026-12-04 (B7, three steps).** 317 tests pass on master (one worker crash in `sync-server.spec.js` on the first run; the rerun passed 317/317).
+Deploy runs for the three B7 merges all went green (`gh run list`, run 47334343828 last).
 
 ## How the L items split
 
