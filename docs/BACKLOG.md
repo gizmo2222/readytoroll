@@ -13,7 +13,11 @@ the toast queue (state-persist-9, quick-parent-milestones-4) and the history sea
 
 Decided 2026-12-04 (Nick: "Go as listed"): no strikes or moves. L items are split into M steps when a
 batch reaches them, following the plans below. B5, B6 and B11 follow `docs/research.md` section 5.1 as
-their design. B16, B19 and B30 stay needs-decision until Nick answers them.
+their design.
+
+Decided 2026-12-04 (Nick: "Complete all items in the backlog without stopping. Take any recommended
+decisions, then commit, push, and deploy."): B16, B19 and B30 take their recommendations and are todo.
+Work every row to the end; pushing to `master` deploys, which Nick has approved for every batch.
 
 Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 
@@ -34,10 +38,10 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | todo |
 | B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | todo |
 | B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | todo |
-| B16 | Pin `actions/checkout` in `deploy.yml` to a commit SHA and switch SFTP from password to an SSH key secret. Question: Nick declined this at landing; strike it, or do it (it needs a new key secret Nick adds)? Recommendation: pin the SHA now (no secret needed), leave key auth until Nick adds the secret | platform-deploy-pin | S | 2 | needs-decision |
+| B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | todo |
 | B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | todo |
 | B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | todo |
-| B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Question: may new drives be thinned at stop? Recommendation: round to 5 decimals and drop points under 5 m apart for new drives only, leave saved drives untouched | W2, sync-1 | M | 2 | needs-decision |
+| B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | todo |
 | B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | todo |
 | B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | todo |
 | B22 | Quick-add Day/Night chip shows the sun now, not over the backdated interval; recompute the preselection when the duration chip changes | quick-parent-milestones-5 | S | 1 | todo |
@@ -48,7 +52,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B27 | Nav labels are 9-10 px; raise to a readable size without breaking the 60 px nav | review 7 | S | 1 | todo |
 | B28 | Copy and layout polish: "In Progress" vs "Practicing", orphan swatches and cars in the wrapping grids, Data/Danger sections without a card, the weather icon wrapping apart from its temperature | review 44/50/51/52 | S | 1 | todo |
 | B29 | Late-night count (minutes after 11 pm) and an optional curfew warning | R13 | S | 1 | todo |
-| B30 | `frame-ancestors` response header and `rtr-sync-data/` out of the webroot. Question: both are hosting config on metacrystal.com; is an `.htaccess` header and a data path above the docroot acceptable there? Recommendation: add `Header set Content-Security-Policy "frame-ancestors 'none'"` scoped to `readytoroll.html` via `<Files>`, and leave the data folder where it is (it is already denied) | server-storage-in-webroot, phase 6 CSP | S | 1 | needs-decision |
+| B30 | `frame-ancestors` and `rtr-sync-data/` in the webroot. Decided: leave the data folder (already denied). The app shares the metacrystal.com docroot, so never write or upload a docroot `.htaccess` (it would replace the site's). Ship a JS frame guard in `readytoroll.html` (refuse to run framed, show a link to open it directly) and record the header as a manual hosting step for Nick | server-storage-in-webroot, phase 6 CSP | S | 1 | todo |
 | B31 | Focus-restore helper for setters that re-render (theme, car, font size, filter), which also covers `renderSettings()` dropping unblurred typing | review 62, detail-settings-5 | M | 1 | todo |
 | B32 | Theme art: retro header colours, neon glow, thicker swatch ring, Dark swatch visible on midnight, car slider thumb | review 15/21/24/25/30 | M | 1 | todo |
 | B33 | Re-judge the 38 risky phase 5 clean-ups after the v1 removal (several are now moot, for example B-8 and B-15 `parentToken`), apply the safe ones with tests | phase 5 risky | M | 1 | todo |
