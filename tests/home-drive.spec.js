@@ -297,3 +297,58 @@ test('fmtAgo rounds down to minutes, hours and days', async ({ page }) => {
   expect(await page.evaluate(() => [0, 59e3, 5 * 60e3, 3600e3, 47 * 3600e3, 864e5 * 3, -5e3].map(d => fmtAgo(1e12 - d, 1e12)))).toEqual(
     ['just now', 'just now', '5 min ago', '1 h ago', '1 day ago', '3 days ago', 'just now']);
 });
+// B9: pre-drive checklist on the idle drive screen
+test('the idle drive screen shows a pre-drive checklist whose ticks reset when a drive starts', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-01T18:00:00.000Z') });
+  await page.evaluate(() => navigate('drive'));
+  const box = page.locator('#pre-check');
+  await expect(box).toBeVisible();
+  await expect(box.getByRole('link', { name: 'Driving Focus (iPhone)' })).toHaveAttribute('href', 'https://support.apple.com/108384');
+  await expect(box.getByRole('link', { name: 'Do Not Disturb (Android)' })).toHaveAttribute('rel', 'noopener');
+  const phone = box.locator('[data-check="phone"]');
+  await expect(phone).toHaveAttribute('aria-checked', 'false');
+  await phone.click();
+  await expect(phone).toHaveAttribute('aria-checked', 'true');
+  // No saved supervisors: the supervisor row is a plain tick that points to Settings
+  const sup = box.locator('[data-check="sup"]');
+  await expect(sup).toContainText('Save supervisors in Settings');
+  await sup.click();
+  await expect(sup).toHaveAttribute('aria-checked', 'true');
+  // Ticks survive a re-render of the idle screen, then reset once a drive starts
+  await page.evaluate(() => renderDrive());
+  await expect(page.locator('#pre-check [data-check="phone"]')).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => JSON.stringify(localStorage)).then(s => s.includes('preChecks'))).toBe(false);
+  await page.evaluate(() => startDrive());
+  expect(await page.evaluate(() => preChecks)).toEqual({ phone: false, sup: false, screen: false });
+  await expect(page.locator('#pre-check')).toHaveCount(0);   // the live panel replaces the checklist
+});
+
+test('the screen row follows wake-lock support and the supervisor row follows the idle pick', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined }); });
+  await openApp(page, { settings: { supervisors: [{ id: 'supA', name: 'Aunt Robin', license: '', updatedAt: '2026-10-01T00:00:00.000Z' }] } });
+  await page.evaluate(() => navigate('drive'));
+  const screen = page.locator('#pre-check [data-check="screen"]');
+  await expect(screen).toContainText("can't keep the screen awake");
+  await expect(screen).toHaveAttribute('aria-checked', 'false');
+  await screen.click();
+  await expect(screen).toHaveAttribute('aria-checked', 'true');
+  const sup = page.locator('#pre-check [data-check="sup"]');
+  await expect(sup).toHaveAttribute('aria-checked', 'false');
+  await page.locator('#drive-sup-chips [data-id="supA"]').click();
+  await expect(sup).toHaveAttribute('aria-checked', 'true');
+  await page.locator('#drive-sup-chips [data-id=""]').click();
+  await expect(sup).toHaveAttribute('aria-checked', 'false');
+  await sup.click();   // with saved supervisors a tap moves focus to the chips instead of ticking
+  await expect(sup).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#drive-sup-chips .qa-chip.active')).toBeFocused();
+});
+
+test('with wake lock available the screen row is ticked and cannot be unticked', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ release() {} }) } }); });
+  await openApp(page);
+  await page.evaluate(() => navigate('drive'));
+  const screen = page.locator('#pre-check [data-check="screen"]');
+  await expect(screen).toHaveAttribute('aria-checked', 'true');
+  await screen.click();
+  await expect(screen).toHaveAttribute('aria-checked', 'true');
+});
