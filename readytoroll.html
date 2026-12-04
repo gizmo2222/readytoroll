@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ays2oaU7NbEd8vX4HdxjSuPZO289BsHzcfZeC2bTqzk=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UHjm36EL3EQ89xQSJ0GJH9hQoD6eDugPNzAUpzgWuuo=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -2060,7 +2060,9 @@ async function initParentView(token){
     const reqs=rq?{total:hrs(rq.total,50),night:hrs(rq.night,10),inclement:hrs(rq.inclement,0),stateName:typeof rq.stateName==='string'?rq.stateName:''}
       :{total:50,night:10,stateName:''};
     const {totals,earned}=computeEarnedMilestones(remoteSessions,reqs,cleanPrior(data.prior));
-    const {totalPct,hoursLeft,nightLeft,allMet}=progressLeft(reqs,totals);
+    const {totalPct,hoursLeft,nightLeft,inclementLeft,allMet}=progressLeft(reqs,totals);
+    const leftLine=[hoursLeft>0?fmtLeft(hoursLeft)+' total left':'',nightLeft>0?fmtLeft(nightLeft)+' night left':'',
+      inclementLeft>0?fmtLeft(inclementLeft)+' inclement left':''].filter(Boolean).join(' · ');
     const recent=newestFirst(remoteSessions).slice(0,5);
     contentEl.innerHTML=`
       <div class="parent-header">
@@ -2080,7 +2082,8 @@ async function initParentView(token){
           <div style="flex:1;min-width:0">
             <div style="font-size:1.5rem;font-weight:800;line-height:1">${totals.totalHours.toFixed(1)}<span style="font-size:.85rem;font-weight:500;color:var(--muted)"> / ${reqs.total} hrs</span></div>
             <div style="font-size:.76rem;color:var(--purple-ink);margin-top:5px">🌙 ${totals.nightHours.toFixed(1)} / ${reqs.night} night hrs</div>
-            ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?fmtLeft(hoursLeft)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?fmtLeft(nightLeft)+' night left':''}</div>`:''}
+            ${reqs.inclement>0?`<div class="parent-inclement" style="font-size:.76rem;color:var(--accent-ink);margin-top:3px">🌧️ ${totals.inclementHours.toFixed(1)} / ${reqs.inclement} inclement hrs</div>`:''}
+            ${leftLine?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${leftLine}</div>`:''}
           </div>
         </div>
       </div>
