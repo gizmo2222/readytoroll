@@ -128,8 +128,16 @@ body{display:flex;flex-direction:column;overflow:hidden}
 /* ── 7. Drive view ── */
 #drive-view{flex-direction:column}
 #drive-map{flex:1;min-height:160px;z-index:0;position:relative}
-#drive-panel{background:var(--card);border-top:1px solid var(--border);padding:10px 16px 12px;flex-shrink:0;z-index:10}
-#drive-pre{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:40px 20px;text-align:center}
+#drive-panel{background:var(--card);border-top:1px solid var(--border);padding:10px 16px 12px;flex-shrink:0;z-index:10;overflow-y:auto}
+#drive-pre{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100%;padding:28px 20px;text-align:center}
+.pre-check{width:100%;max-width:420px;margin-top:22px;text-align:left}
+.pre-check-title{font-weight:800;font-size:.9rem;margin-bottom:6px}
+.pre-item{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:44px;padding:10px 4px;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}
+.pre-box{flex:0 0 22px;height:22px;border:2px solid var(--muted);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;color:var(--on-green)}
+.pre-item[aria-checked="true"] .pre-box{background:var(--green);border-color:var(--green)}
+.pre-sub{display:block;color:var(--muted);font-size:.76rem;margin-top:2px;line-height:1.4}
+.pre-links{font-size:.78rem;padding:8px 4px 0;color:var(--muted)}
+.pre-links a{color:var(--accent-ink);font-weight:600}
 #drive-pre h2{font-size:1.4rem;font-weight:800;margin-bottom:8px}
 #drive-pre p{color:var(--muted);font-size:.85rem;margin-bottom:24px;line-height:1.5}
 .btn-big{width:100%;padding:16px;font-size:1rem;font-weight:700;border:none;border-radius:var(--radius);cursor:pointer}
@@ -1882,7 +1890,7 @@ function pickManualSupervisor(id,focus=true){
   if(!s&&focus)document.getElementById('m-supervisor').focus();
 }
 // Drive idle: the pick is remembered at once and copied onto the drive by startDrive
-function pickDriveSupervisor(el){rememberSupervisor(markSupChip(el));}
+function pickDriveSupervisor(el){rememberSupervisor(markSupChip(el));syncPreSupItem();}
 
 // ═══════════════════════════════════════════════════
 // QUICK ADD
@@ -2786,6 +2794,7 @@ function renderDrive(){
         ${supChipsHTML('drive-sup-chips','drive-sup-label',supById(settings.lastSupervisorId)?settings.lastSupervisorId:'','pickDriveSupervisor')}</div>`:''}
       <button class="btn-big btn-start" onclick="startDrive()">Start Drive</button>
       <button class="btn-outline" style="width:100%;margin-top:10px;flex:none" onclick="openManualModal()">Add Drive Manually</button>
+      ${preDriveHTML()}
     </div>`;
   } else {
     mapDiv.style.display='';
@@ -2795,6 +2804,30 @@ function renderDrive(){
     renderDrivePanel();
   }
 }
+
+// Pre-drive checklist on the idle drive screen. Ticks live in memory only and reset when a drive starts.
+let preChecks={phone:false,sup:false,screen:false};
+function preDriveHTML(){
+  const hasSup=liveSupervisors().length>0;
+  const supOn=hasSup?!!supById(settings.lastSupervisorId):preChecks.sup;
+  const autoScreen=!!navigator.wakeLock;
+  const item=(key,on,label,sub)=>`<button type="button" class="pre-item" role="checkbox" aria-checked="${on}" data-check="${key}" onclick="togglePreCheck(this)"><span class="pre-box" aria-hidden="true">${on?'✓':''}</span><span>${label}<span class="pre-sub">${sub}</span></span></button>`;
+  return `<div class="pre-check" id="pre-check" role="group" aria-labelledby="pre-check-title">
+    <div class="pre-check-title" id="pre-check-title">Before you go</div>
+    ${item('phone',preChecks.phone,'Phone down, notifications off','Turn on Driving Focus or Do Not Disturb so nothing pulls your eyes off the road.')}
+    ${item('sup',supOn,'Supervisor in the passenger seat',hasSup?'Pick who is supervising above so the drive is logged with their name.':'A licensed adult who meets your state\'s rules. Save supervisors in Settings to pick them here.')}
+    ${item('screen',autoScreen||preChecks.screen,'Screen stays on',autoScreen?'The app keeps the screen awake while it records.':'This browser can\'t keep the screen awake: plug in or turn off Auto-Lock, or the route may stop recording.')}
+    <div class="pre-links">How to: <a href="https://support.apple.com/108384" target="_blank" rel="noopener">Driving Focus (iPhone)</a> · <a href="https://support.google.com/android/answer/9069335" target="_blank" rel="noopener">Do Not Disturb (Android)</a></div>
+  </div>`;
+}
+function setPreItem(el,on){el.setAttribute('aria-checked',on?'true':'false');el.querySelector('.pre-box').textContent=on?'✓':'';}
+function togglePreCheck(el){
+  const key=el.dataset.check,on=el.getAttribute('aria-checked')!=='true';
+  if(key==='screen'&&navigator.wakeLock)return;   // handled by the wake lock, nothing to tick
+  if(key==='sup'&&liveSupervisors().length){const g=document.getElementById('drive-sup-chips');if(g)(g.querySelector('.qa-chip.active')||g.querySelector('.qa-chip')).focus();return;}
+  preChecks[key]=on;setPreItem(el,on);
+}
+function syncPreSupItem(){const el=document.querySelector('#pre-check [data-check="sup"]');if(el)setPreItem(el,!!supById(settings.lastSupervisorId));}
 
 const OSM_TILES='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 function initDriveMap(){
@@ -2915,6 +2948,7 @@ const GPS_WATCH_OPTS={enableHighAccuracy:true,maximumAge:5000,timeout:15000};
 async function startDrive(){
   if(activeSession)return;   // double tap: one drive, one timer, one GPS watch
   vibrate([30,50,30]);
+  preChecks={phone:false,sup:false,screen:false};   // the next drive starts with a fresh checklist
   activeSession={
     id:genId(),startTime:new Date().toISOString(),endTime:null,
     duration:0,isNight:sunAltitude(Date.now(),...driveLatLng(null))<SUN_DOWN_DEG,
