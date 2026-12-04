@@ -221,3 +221,41 @@ test('service worker BACK_ONLINE message shows a toast', async ({ page }) => {
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'BACK_ONLINE' } })));
   await expect(page.locator('.toast').filter({ hasText: 'Back online' })).toBeVisible();
 });
+
+
+// Before the first drive: one panel with three ways in and the state goal; no zero ring or tiles
+test('home before the first drive shows the first-run panel with the state goal', async ({ page }) => {
+  await openApp(page, { settings: { state: 'OH', driverName: 'Sam' } });
+  const panel = page.locator('#first-run');
+  await expect(panel).toContainText('Welcome, Sam! Log your first drive');
+  await expect(panel).toContainText('Ohio: 50 hours, 10 at night. Night hours start at sunset');
+  await expect(panel.locator('.handbook-link')).toHaveAttribute('href', /ohio\.gov/);
+  expect(await page.locator('#home-content .ring-wrap, #pace-card, #week-streak').count()).toBe(0);
+  await expect(page.locator('#home-content .tip-card')).toHaveCount(1);
+  await panel.getByRole('button', { name: /Quick add/ }).click();
+  expect(await page.evaluate(() => document.getElementById('quick-modal').classList.contains('open'))).toBe(true);
+  await page.evaluate(() => closeQuickModal());
+  await panel.getByRole('button', { name: /Add past drives/ }).click();
+  expect(await page.evaluate(() => document.getElementById('manual-modal').classList.contains('open'))).toBe(true);
+});
+
+test('first-run goal sentence covers bad-weather hours, no minimum and custom hours', async ({ page }) => {
+  await openApp(page, { settings: { state: 'PA' } });
+  const goal = () => page.evaluate(() => { renderHome(); return document.querySelector('#first-run .fr-goal').textContent; });
+  expect(await goal()).toBe('Pennsylvania: 65 hours, 10 at night, 5 in bad weather. Night hours start at sunset; the app splits each drive for you.');
+  await page.evaluate(() => { settings.state = 'AR'; });
+  expect(await goal()).toContain('Arkansas sets no supervised-hour minimum');
+  await page.evaluate(() => { settings.state = 'AL'; settings.customTotal = 40; });
+  expect(await goal()).toBe('Your goal: 40 hours.');
+});
+
+test('the first saved drive, or a drive in progress, replaces the first-run panel', async ({ page }) => {
+  await openApp(page, { settings: { state: 'CA' } });
+  await expect(page.locator('#first-run')).toHaveCount(1);
+  await page.evaluate(() => { activeSession = { id: 'live', startTime: new Date().toISOString(), route: [] }; renderHome(); });
+  await expect(page.locator('#first-run')).toHaveCount(0);
+  await expect(page.locator('#home-content')).toContainText('Drive in progress');
+  await page.evaluate(() => { activeSession = null; sessions.push({ id: 'one', startTime: new Date().toISOString(), duration: 30 }); renderHome(); });
+  await expect(page.locator('#first-run')).toHaveCount(0);
+  await expect(page.locator('#home-content .ring-wrap')).toHaveCount(1);
+});

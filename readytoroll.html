@@ -305,6 +305,11 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .tip-body{flex:1}
 .tip-label{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--accent-ink);margin-bottom:3px}
 .tip-text{font-size:.8rem;line-height:1.5;color:var(--text)}
+.first-run .fr-title{font-size:1.15rem;font-weight:800;line-height:1.25}
+.first-run .fr-goal{font-size:.86rem;color:var(--muted);margin:6px 0 14px;line-height:1.4}
+.first-run .fr-actions{display:flex;flex-direction:column;gap:8px}
+.first-run .btn-outline{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px 14px;font-size:.92rem}
+.first-run .fr-sub{font-size:.74rem;font-weight:500;color:var(--muted);margin-top:2px}
 .pace-card .pace-lbl{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px}
 .pace-card .pace-main{font-size:.95rem;line-height:1.35}
 .pace-card .pace-goal{font-size:.8rem;font-weight:600;margin-top:6px}
@@ -2106,6 +2111,21 @@ function renderHome(){
   const daysSinceLast=last?Math.floor((Date.now()-new Date(last.startTime))/(1000*60*60*24)):null;
 
   const paceHTML=paceCardHTML(homePace(sessions,reqs,totals));
+  const carHTML=nick||car!=='🚗'||carHue?`<div class="home-car"><span class="home-car-emoji" style="${carHue?'filter:hue-rotate('+carHue+'deg)':''}">${esc(car)}</span><span class="home-car-nick">${esc(nick||'My Car')}</span></div>`:'';
+  const tipHTML=`
+    <div class="tip-card">
+      <div class="tip-icon">💡</div>
+      <div class="tip-body">
+        <div class="tip-label">Tip of the Day</div>
+        <div class="tip-text">${tip}</div>
+      </div>
+    </div>`;
+  // Before the first drive: three ways in and the goal in one sentence, no zero tiles
+  if(!sessions.length&&!activeSession){
+    document.getElementById('home-content').innerHTML=`${gpsWarnHTML()}${firstRunHTML(reqs,carHTML)}${tipHTML}`;
+    clearInterval(window._homeTimer);
+    return;
+  }
 
   document.getElementById('home-content').innerHTML=`
     ${gpsWarnHTML()}
@@ -2139,7 +2159,7 @@ function renderHome(){
           ${reqs.inclement>0?`<div style="font-size:.76rem;color:var(--accent-ink);margin-top:3px">🌧️ ${totals.inclementHours.toFixed(1)} / ${reqs.inclement} inclement hrs</div>`:''}
           ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?hoursLeft.toFixed(1)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?nightLeft.toFixed(1)+' night left':''}</div>`:inclementLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${inclementLeft.toFixed(1)} inclement left</div>`:(reqs.total>0||reqs.night>0)?`<div style="font-size:.76rem;color:var(--green-ink);margin-top:5px;font-weight:600">✅ Hours complete!</div>`:`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">No hour requirement for this state</div>`}
           ${last?`<div style="font-size:.7rem;color:var(--muted);margin-top:4px;border-top:1px solid var(--border);padding-top:6px">Last drive: ${fmtDate(last.startTime)} · ${fmtDur(last.duration)}${daysSinceLast>=4?`<span class="stale-nudge" style="margin-left:8px">${daysSinceLast}d ago</span>`:''}</div>`:''}
-          ${nick||car!=='🚗'||carHue?`<div class="home-car"><span class="home-car-emoji" style="${carHue?'filter:hue-rotate('+carHue+'deg)':''}">${esc(car)}</span><span class="home-car-nick">${esc(nick||'My Car')}</span></div>`:''}
+          ${carHTML}
         </div>
       </div>
     </div>
@@ -2151,13 +2171,7 @@ function renderHome(){
         <button class="btn-outline" onclick="openManualModal()" style="flex:1;padding:12px;font-size:.88rem">📝 Manual</button>
       </div>
     `:`<button class="btn-big btn-stop" onclick="navigate('drive')" style="width:100%;margin-top:4px">Go to Live Drive →</button>`}
-    <div class="tip-card">
-      <div class="tip-icon">💡</div>
-      <div class="tip-body">
-        <div class="tip-label">Tip of the Day</div>
-        <div class="tip-text">${tip}</div>
-      </div>
-    </div>
+    ${tipHTML}
   `;
   animateRing(document.getElementById('home-content'));
   // Keep elapsed time ticking if drive is active
@@ -2251,6 +2265,32 @@ function getRecentSkills(){
 }
 
 function progressLeft(reqs,totals){const hoursLeft=Math.max(reqs.total-totals.totalHours,0),nightLeft=Math.max((reqs.night||0)-totals.nightHours,0),inclementLeft=Math.max((reqs.inclement||0)-(totals.inclementHours||0),0);return{totalPct:reqs.total>0?Math.min(totals.totalHours/reqs.total,1):1,hoursLeft,nightLeft,inclementLeft,allMet:hoursLeft===0&&nightLeft===0&&inclementLeft===0&&(reqs.total>0||reqs.night>0)};}
+// The state goal in one sentence: "Ohio: 50 hours, 10 at night." Custom hours read "Your goal".
+function goalSentence(reqs){
+  const st=STATE_REQS[settings.state]||STATE_REQS['CA'];
+  const who=reqs.total!==st.total||reqs.night!==st.night?'Your goal':reqs.stateName;
+  if(!(reqs.total>0||reqs.night>0))return`${esc(reqs.stateName)} sets no supervised-hour minimum. Log your drives anyway: they still count as practice.`;
+  const parts=[];
+  if(reqs.total>0)parts.push(`${reqs.total} hours`);
+  if(reqs.night>0)parts.push(`${reqs.night} at night`);
+  if(reqs.inclement>0)parts.push(`${reqs.inclement} in bad weather`);
+  return`${esc(who)}: ${parts.join(', ')}.${reqs.night>0?' Night hours start at sunset; the app splits each drive for you.':''}`;
+}
+function firstRunHTML(reqs,carHTML=''){
+  const name=settings.driverName?', '+esc(settings.driverName):'';
+  return`<div class="card first-run" id="first-run">
+    <div class="fr-title">Welcome${name}! Log your first drive</div>
+    <div class="fr-goal">${goalSentence(reqs)}</div>
+    <div class="fr-actions">
+      <button class="btn-big btn-start" onclick="startDrive()" style="padding:18px;font-size:1.05rem">🚗 Start a drive</button>
+      <button class="btn-outline" onclick="openQuickModal()">⚡ Quick add<span class="fr-sub">A drive that just ended</span></button>
+      <button class="btn-outline" onclick="openManualModal()">📝 Add past drives<span class="fr-sub">Drives you logged on paper or somewhere else</span></button>
+    </div>
+    ${handbookLinkHTML(settings.state)}
+    ${carHTML}
+  </div>`;
+}
+
 // Pace over the last four weeks (28 days ending now) and when the hours still owed run out at that rate.
 // With a goal date in the future, also the weekly hours needed to make it. Null when there is nothing to pace.
 function homePace(list,reqs,totals,now=new Date()){
