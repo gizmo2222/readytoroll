@@ -34,9 +34,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | done 2026-12-04 |
 | B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | done 2026-12-04 |
 | B10 | Forgotten-start backfill ("I started 20 minutes ago") and GPS gaps drawn as gaps, not straight lines | R7 | S | 2 | done 2026-12-04 |
-| B11 | Road-type and instructor tags (highway, city, rural, parking; professional lesson) in `TAG_LABELS` and the entry forms | R8 | S | 2 | todo |
-| B12 | Reminders without a server: an `.ics` download of weekly drive slots, plus an in-app nudge on open that backs off after a few ignored | R9 | S | 2 | todo |
-| B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | todo |
+| B11 | Road-type and instructor tags (highway, city, rural, parking; professional lesson) in `TAG_LABELS` and the entry forms | R8 | S | 2 | done |
+| B12 | Reminders without a server: an `.ics` download of weekly drive slots, plus an in-app nudge on open that backs off after a few ignored | R9 | S | 2 | done |
+| B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | done |
 | B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | todo |
 | B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | todo |
 | B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | todo |
@@ -118,6 +118,21 @@ start back from `tappedAt`, clamped to the newest saved drive's end; `tappedAt`/
 500) splits the route at jumps; drive map (`driveSegs`) and detail map draw segments, distance still counts the jump. Tests in `tests/drive-lifecycle.spec.js`.
 **Batch 2026-12-04 (B8-B10).** 324 tests pass on master. Deploy runs for the B8 and B9 merges went green (`gh run list`, run 47336203383);
 the B10 run 47337370569 was still in progress when the ledger was written.
+
+**B11 (2026-12-04; commit 2b7eebf, merge dc2cea5).** Road-type tags already existed; added `lesson` ("🎓 Pro lesson", a plain tag that counts
+normally) to `TAG_LABELS` and both entry forms, and a tag editor on saved drives (`detailTagChipsHTML`, `#detail-tags`; Save says "Drive saved").
+Category tags stay ticked, unknown tags show as text and are kept. Tests in `tests/tags.spec.js`.
+
+**B12 (2026-12-04; commit ca2e777, merge b89f7e7).** Settings card `#reminder-card`: weekday chips and a time, `downloadReminders` saves
+`ReadyToRoll-drives.ics` (`reminderICS`: one weekly RRULE event, floating local time, 45 min, alarm 15 min before). `homeNudgeHTML` shows
+`#home-nudge` at 3, 6 and 12 days since the last drive, then not until a new drive; "Not today" hides it for the day. `reminderDays`,
+`reminderTime`, `nudge` are device-only. Tests in `tests/reminders.spec.js`.
+
+**B13 (2026-12-04; commit e4bf762, merge ac51c84).** No code change needed: the share card (`shareSession`) draws no route and no place,
+supervisor or notes, so there is nothing to trim (research section 5 row 11 assumed it drew the route). A test in `tests/detail.spec.js` pins
+that (drawn text, and a long route adds no paths); a comment asks for a start/end trim and home radius if a route is ever drawn.
+**Batch 2026-12-04 (B11-B13).** 334 tests pass on master. Deploy runs for the B11 and B12 merges went green (`gh run list`, 47338599920 and
+47339744178); the B13 run 47340140402 was queued when the ledger was written.
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
