@@ -36,6 +36,53 @@ test('an 11:30 pm drive counts on its local day', async ({ page }) => {
   expect(await page.evaluate(l => getStreak(l, new Date()), list)).toBe(1);   // yesterday, not today
 });
 
+// Wednesday 2026-11-18, noon in Los Angeles; its week starts Sunday 2026-11-15
+const WED = new Date('2026-11-18T20:00:00.000Z');
+const weeksAgo = (...ks) => ks.map(k => ({ id: 'w' + k, duration: 60,
+  startTime: new Date(WED.getTime() - k * 7 * 86400000).toISOString() }));
+const weekStreak = (page, list) => page.evaluate(l => getWeekStreak(l, new Date()), list);
+
+test('week streak counts weeks with a drive, this week still open', async ({ page }) => {
+  await openApp(page, { clock: WED });
+  expect(await weekStreak(page, weeksAgo(0, 1, 2))).toEqual({ weeks: 3, frozen: 0, thisWeek: true });
+  expect(await weekStreak(page, weeksAgo(1, 2, 3))).toEqual({ weeks: 3, frozen: 0, thisWeek: false });
+  expect(await weekStreak(page, [])).toEqual({ weeks: 0, frozen: 0, thisWeek: false });
+  // 23:30 on Saturday 14 Nov (07:30 UTC Sunday) belongs to last week
+  expect(await weekStreak(page, [{ id: 'sat', duration: 30, startTime: '2026-11-15T07:30:00.000Z' }]))
+    .toEqual({ weeks: 1, frozen: 0, thisWeek: false });
+});
+
+test('week streak forgives one missed week per four, never two in a row', async ({ page }) => {
+  await openApp(page, { clock: WED });
+  expect(await weekStreak(page, weeksAgo(0, 1, 3, 4))).toEqual({ weeks: 4, frozen: 1, thisWeek: true });
+  expect(await weekStreak(page, weeksAgo(0, 3, 4))).toMatchObject({ weeks: 1, frozen: 0 });   // two missed weeks
+  expect(await weekStreak(page, weeksAgo(0, 2, 4))).toMatchObject({ weeks: 2, frozen: 1 });   // second miss too soon
+  expect(await weekStreak(page, weeksAgo(0, 2, 3, 4, 6))).toMatchObject({ weeks: 5, frozen: 2 });   // four weeks apart
+  // Nothing this week or last: last week's miss is forgiven while this week is open
+  expect(await weekStreak(page, weeksAgo(2, 3))).toEqual({ weeks: 2, frozen: 1, thisWeek: false });
+});
+
+test('week streak survives the DST fall-back week', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-11-03T20:00:00.000Z') });
+  const list = ['2026-10-20T19:00:00.000Z', '2026-10-27T19:00:00.000Z', '2026-11-03T18:00:00.000Z']
+    .map((startTime, i) => ({ id: 'dst' + i, startTime, duration: 20 }));
+  expect(await weekStreak(page, list)).toEqual({ weeks: 3, frozen: 0, thisWeek: true });
+});
+
+test('home shows the week streak with this week hours; the daily streak stays for its milestone', async ({ page }) => {
+  await openApp(page, { clock: WED, sessions: weeksAgo(0, 1, 3) });
+  const banner = page.locator('#week-streak');
+  await expect(banner).toContainText('3 weeks in a row');
+  await expect(banner).toContainText('This week: 1.0 h');
+  await expect(banner).toContainText('1 missed week forgiven');
+  expect(await page.evaluate(() => getTotals().streak)).toBe(1);
+  await page.evaluate(() => { sessions = sessions.filter(s => s.id !== 'w0'); renderHome(); });
+  await expect(banner).toContainText('2 weeks in a row');   // 1 and 3, week 2 forgiven
+  await expect(banner).toContainText('Log a drive this week');
+  await page.evaluate(() => { sessions = sessions.filter(s => s.id !== 'w3'); renderHome(); });
+  await expect(banner).toHaveCount(0);
+});
+
 test('checkMilestones stores earned milestones once', async ({ page }) => {
   await openApp(page, { sessions: [sess({ duration: 60 })] });
   await page.evaluate(() => checkMilestones());

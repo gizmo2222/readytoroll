@@ -1272,6 +1272,26 @@ function getStreak(list,now=new Date()){
   return streak;
 }
 
+// Weeks in a row (Sunday-start, local) with at least one drive. The current week still counts as open,
+// so the streak runs from last week until this one ends. A missed week is forgiven (a freeze) when the
+// week before it had a drive and no other freeze falls within four weeks of it: one per four weeks.
+function getWeekStreak(list,now=new Date()){
+  const weeks=new Set(list.map(s=>s.startTime?localDateStr(weekStart(new Date(s.startTime))):null).filter(Boolean));
+  const cur=weekStart(now),thisWeek=weeks.has(localDateStr(cur));
+  if(!thisWeek)cur.setDate(cur.getDate()-7);
+  let count=0,frozen=0,lastFreeze=-Infinity;
+  for(let i=0;;i++){
+    if(weeks.has(localDateStr(cur)))count++;
+    else{
+      const prev=new Date(cur);prev.setDate(prev.getDate()-7);
+      if(!weeks.has(localDateStr(prev))||i-lastFreeze<4)break;
+      lastFreeze=i;frozen++;
+    }
+    cur.setDate(cur.getDate()-7);
+  }
+  return{weeks:count,frozen,thisWeek};
+}
+
 // ═══════════════════════════════════════════════════
 // GPS PERMISSION CHECK
 // ═══════════════════════════════════════════════════
@@ -2081,7 +2101,9 @@ function renderHome(){
   const car=settings.carEmoji||'🚗';
   const nick=settings.carNickname||'';
   const carHue=Number(settings.carHue)||0;
-  const streak=totals.streak;
+  const wk=getWeekStreak(sessions);
+  const wkStart=weekStart(new Date()).getTime();
+  const weekHrs=sessions.filter(s=>s.startTime&&weekStart(new Date(s.startTime)).getTime()===wkStart).reduce((a,s)=>a+(s.duration||0)/60,0);
   const daysSinceLast=last?Math.floor((Date.now()-new Date(last.startTime))/(1000*60*60*24)):null;
 
   // Countdown boxes
@@ -2105,10 +2127,10 @@ function renderHome(){
 
   document.getElementById('home-content').innerHTML=`
     ${gpsWarnHTML()}
-    ${streak>=2&&!activeSession?`
-      <div class="streak-banner">
-        <div class="s-num"><span class="fire-emoji">🔥</span>${streak}</div>
-        <div><div class="s-text">Day streak!</div><div class="s-sub">Keep it going — log a drive today</div></div>
+    ${wk.weeks>=2&&!activeSession?`
+      <div class="streak-banner" id="week-streak">
+        <div class="s-num"><span class="fire-emoji">🔥</span>${wk.weeks}</div>
+        <div><div class="s-text">${wk.weeks} weeks in a row!</div><div class="s-sub">${wk.thisWeek?`This week: ${weekHrs.toFixed(1)} h · see you next week`:'Log a drive this week to keep it going'}${wk.frozen?` · ${wk.frozen===1?'1 missed week':wk.frozen+' missed weeks'} forgiven`:''}</div></div>
       </div>`:''}
     ${activeSession?`
       <div class="card" style="background:var(--red-lt);border:1.5px solid var(--red);margin-bottom:4px">
