@@ -3493,6 +3493,9 @@ function startReplay(){
 }
 
 let shareBusy=false;
+// The share card is meant for friends and social apps, so it carries no location: no route, no start or end
+// place, and no supervisor or notes (B13; tests/detail.spec.js checks it). If a route drawing is ever added,
+// trim the first and last stretch (Strava drops 200 m) and offer a home radius before it ships.
 async function shareSession(){
   const s=currentDetailSession;
   if(!s||shareBusy)return;
