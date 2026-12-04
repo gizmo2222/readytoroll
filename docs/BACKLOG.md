@@ -40,7 +40,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | done 2026-12-04 |
 | B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | done 2026-12-04 |
 | B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | done 2026-12-04 |
-| B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | todo |
+| B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | done 2026-12-04 |
 | B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | todo |
 | B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | todo |
 | B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | todo |

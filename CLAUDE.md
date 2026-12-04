@@ -13,7 +13,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 - Geocoding: Nominatim/OpenStreetMap
 - Sync backend: `rtr-sync.php` (flat-file PHP, SFTP-deployed via GitHub Actions). **End-to-end encrypted**: the app seals everything with WebCrypto before upload; the server only stores blobs by ID and can't read them. Never send drive data, the sync code, or keys to the server in the clear. The parent summary (`parentSummary()`) must not include routes, locations/addresses, supervisor details or notes. See README → Cloud Sync Backend.
 - Content Security Policy: a `<meta http-equiv="Content-Security-Policy">` at the top of `<head>`. A new external host (script, style, image, fetch) must be added there or the browser blocks it; `tests/sanitize.spec.js` fails on any CSP console error.
-- Service worker: `rtr-service-worker.js` (cache name `rtr-v6`, network-first for HTML), registered with scope `./readytoroll.html` so it never controls other metacrystal.com pages. PWA files are all `rtr-`-prefixed. Bump the cache name when cached assets change.
+- Service worker: `rtr-service-worker.js` (cache name `rtr-v7`, plus `rtr-tiles-v1` for map tiles capped at 300 entries; network-first for HTML), registered with scope `./readytoroll.html` so it never controls other metacrystal.com pages. PWA files are all `rtr-`-prefixed. Bump the cache name when cached assets change.
 
 ## Storage
 `localStorage` keys: `rtr_settings`, `rtr_sessions`, `rtr_skills`, `rtr_milestones`, `rtr_deleted`,
@@ -139,7 +139,7 @@ open the range you need.
 | File | Lines | What |
 |---|---|---|
 | `rtr-sync.php` | 186 | CORS 20–38, `RL_DIR` 43, `MAX_BLOB_BYTES` 44 (3 MB), `BLOB_TTL_DAYS` 45 (365), `HTACCESS` 49, `respond`/`err` 61–62, `clientKey` 66, `rateLimit` 71 (locked, with server-wide caps; counters in `rtr-sync-data/rl/`, never the shared temp dir; a symlinked counter is removed, not followed), `blobPath` 104, `isParentId`/`revokedPath` 112–113, `sweepExpired` 116 (once a day via `.last-sweep`, deletes `*.blob`/`*.revoked` older than the TTL by mtime; run before the switch for get/put/delete), actions `get` 139, `put` 155 (410 on a revoked parent id), `delete` 175 (leaves a `.revoked` marker); legacy v1 actions are gone (Unknown action). Data in `rtr-sync-data/` (git-ignored, `.htaccess`-denied) |
-| `rtr-service-worker.js` | 115 | `CACHE` 9 (`rtr-v6`), `STATIC` 10, `isCacheFirst` 20, install 26, activate 37, fetch 46, sync 95, push 104 |
+| `rtr-service-worker.js` | 148 | `CACHE` 9 (`rtr-v7`), `TILE_CACHE` 11, `TILE_MAX` 12 (300, FIFO eviction), `STATIC` 13, `isCacheFirst` 23, `isTile` 28, install 33, activate 44, fetch 53 (tile branch 88), sync 128, push 137 |
 | `rtr-manifest.json` | 24 | PWA manifest; `#drive` shortcut; icons `rtr-icon-192.svg`, `rtr-icon-512.svg` |
 | `package.json` | | Dev-only harness: `@playwright/test`, `engines.node >=20`, scripts `test`, `test:quiet`, `serve` |
 | `tests/helpers.js` | 198 | `fakeGeolocation` 16, `seedStorage` 32, `test` fixture 52 (coverage hook, page-error check), `openApp` 74 (stubs every network call, fake sync server, strips Leaflet `integrity`), `sess` 133, `newDevice` 146, shared `drive`/`startDriving`/`manual`/`pair` 156–184, `appRoot` 196 |
