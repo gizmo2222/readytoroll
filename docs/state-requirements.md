@@ -30,6 +30,8 @@ Fields in `STATE_REQS` beyond total/night, each with its source. **Date checked:
 | Code | Form | Source | What the print has |
 |---|---|---|---|
 | OH | BMV 5791 Fifty Hour Affidavit, rev. 9/25 | [bmv5791.pdf](https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf) | Page 1: permit holder and eligible adult fields, the affidavit, signature and notary block. Page 2: date, supervisor name and Ohio licence #, start and end time, day and night hours and minutes (night uses the 30-minute offset), totals, the 40 day / 10 night minimum. Warns when drives lack a supervisor licence #. |
+| CA | DMV Supervised Driving Log (optional, last changed 2021-11-12) | [supervised-driving-log-pdf](https://www.dmv.ca.gov/portal/file/supervised-driving-log-pdf/) | Who may supervise, the Level I–IV skill codes, then date, skills practiced (blank), day and night hours and minutes, skills needing practice and adult's initials (blank), total practice time. The 50 hours are certified on the permit itself, not on this log. |
+| VA | not built | VDOE 45-Hour Parent/Teen Driving Guide, whose last pages hold the log | doe.virginia.gov refused every automated fetch (HTTP 403), so the layout could not be checked. VA prints the generic record. The DMV side is the parent's signature on the DTS-B I certificate (45 h, 15 at night). |
 
 ## Mismatches
 

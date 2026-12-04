@@ -3884,6 +3884,27 @@ const FORMS={
   <tfoot><tr><td colspan="5"><strong>Totals</strong> (${fmtHM(t.total)})</td><td class="num">${fH(t.day)}</td><td class="num">${fM(t.day)}</td><td class="num">${fH(t.night)}</td><td class="num">${fM(t.night)}</td></tr></tfoot></table>
   <p>Minimum of 50 hours of supervised driving: 40 hours of day time and 10 hours of night time. Night time here starts half an hour after sunset and ends half an hour before sunrise.</p>`;
     }},
+  CA:{code:'DMV Supervised Driving Log',rev:'11/2021',button:'Print CA driving log',title:'Supervised Driving Log',
+    url:'https://www.dmv.ca.gov/portal/file/supervised-driving-log-pdf/',
+    render(f){
+      const rows=formDrives(),t=formSum(rows);
+      const levels=[['Level I',[['Backing up the car','BUC'],['Driving a "stick"','DS'],['Lane choice and control','LCC'],['Left turn / right turn','LT/RT'],['Looking ahead in traffic','LAT'],['Starting and stopping the car','SSC']]],
+        ['Level II',[['Intersections','I'],['Keeping space around the car','KSAC'],['Lane changes','LC'],['Practicing in traffic','PT']]],
+        ['Level III',[['Parking on hills','PH'],['Parallel parking','PP'],['U-turn','UT']]],
+        ['Level IV',[['Freeway driving','FD'],['Night driving','ND'],['Special problems and emergencies','SPE']]]];
+      const legend=levels.map(([lv,sk])=>`<div><strong>${lv}</strong><br>${sk.map(([l,c])=>`${esc(l)} (${esc(c)})`).join('<br>')}</div>`).join('');
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td></td>`+
+        `<td class="num">${fH(r.day)}</td><td class="num">${fM(r.day)}</td><td class="num">${fH(r.night)}</td><td class="num">${fM(r.night)}</td><td></td><td></td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">California instruction permit: 50 hours of practice with an adult, at least 10 of them at night</p>
+  <p><strong>Permit holder:</strong> ${esc(settings.driverName||'_____________________')}</p>
+  <p class="attest">The supervising adult is a parent, guardian, spouse, or an adult aged 25 or older with a valid California driver licence. These hours are on top of professional driver training. This log is optional: the parent or guardian certifies the 50 hours by signing the instruction permit. Write the skills practiced with the codes below.</p>
+  <div class="ff-grid legend">${legend}</div>
+  <table class="form-table"><thead><tr><th rowspan="2">Date</th><th rowspan="2">Driving skills practiced (use abbrev.)</th><th colspan="2">Day driving time</th><th colspan="2">Night driving time</th><th rowspan="2">Skills needing more practice</th><th rowspan="2">Adult's initials</th></tr>
+  <tr><th>Hours</th><th>Minutes</th><th>Hours</th><th>Minutes</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="2"><strong>Total practice time</strong> (${fmtHM(t.total)})</td><td class="num">${fH(t.day)}</td><td class="num">${fM(t.day)}</td><td class="num">${fH(t.night)}</td><td class="num">${fM(t.night)}</td><td colspan="2"></td></tr></tfoot></table>`;
+    }},
 };
 
 function genericLogHTML(){
@@ -3920,7 +3941,7 @@ const PRINT_CSS=`body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1
   `.form-table th,.form-table td{border:1px solid #000;text-transform:none;letter-spacing:0}.form-table thead{display:table-header-group}.form-table tr{break-inside:avoid}.num{text-align:right}.form-sub{margin-top:0;color:#333}`+
   `.ff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 20px;margin:16px 0}.ff-line{border-bottom:1px solid #000;min-height:16px;font-size:12px}.ff-label{font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:#333;padding-top:2px}`+
   `.attest{line-height:1.5}.notary{margin-top:24px;border:1px solid #000;padding:12px}.seal{width:110px;height:70px;border:1px dashed #666;display:flex;align-items:center;justify-content:center;font-size:9px;color:#555}`+
-  `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}@media print{button{display:none}}`;
+  `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}.ff-grid.legend{grid-template-columns:repeat(4,1fr);font-size:10px;line-height:1.4}@media print{button{display:none}}`;
 
 function printLog(mode){
   const form=mode==='form'?FORMS[settings.state]:null;

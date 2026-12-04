@@ -52,6 +52,24 @@ test('Ohio form prints the BMV 5791 affidavit, notary block and log with day and
   expect(html).not.toContain('Skills Checklist');
 });
 
+test('California form prints the skill-code legend and day and night hours with blank skills and initials', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'CA', driverName: 'Sam' }, sessions: OH_DRIVES() });
+  const html = await printForm(page);
+  expect(html).toContain('<title>DMV Supervised Driving Log');
+  for (const s of ['Backing up the car (BUC)', 'Parallel parking (PP)', 'Special problems and emergencies (SPE)', 'Level IV',
+    'Driving skills practiced (use abbrev.)', "Adult's initials", 'Skills needing more practice', 'supervised-driving-log-pdf'])
+    expect(html).toContain(s);
+  const rows = tbodyRows(html);
+  expect(rows).toEqual([
+    ['10/01/2026', '', '1', '10', '0', '0', '', ''],
+    ['10/03/2026', '', '0', '30', '1', '5', '', ''],
+  ]);
+  expect(html).toContain('Total practice time</strong> (2 h 45 m)');
+  // CA's log has no supervisor columns, so neither names nor the licence warning appear
+  expect(html).not.toContain('Uncle Sam');
+  expect(html).not.toContain('no supervisor licence number');
+});
+
 test('form log leaves out category-only drives and has no warning when every licence is filled in', async ({ page }) => {
   await openApp(page, { settings: { state: 'OH' }, sessions: [
     sess({ id: 'c1', startTime: '2026-10-01T21:00:00.000Z', duration: 60, supervisorLicense: 'X1' }),
