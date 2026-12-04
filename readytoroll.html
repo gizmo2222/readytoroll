@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fiqHWqJro8EWj2KS7Mfp0YSOLif+eVKvx/NQjKWkl1M=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ays2oaU7NbEd8vX4HdxjSuPZO289BsHzcfZeC2bTqzk=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -2080,7 +2080,7 @@ async function initParentView(token){
           <div style="flex:1;min-width:0">
             <div style="font-size:1.5rem;font-weight:800;line-height:1">${totals.totalHours.toFixed(1)}<span style="font-size:.85rem;font-weight:500;color:var(--muted)"> / ${reqs.total} hrs</span></div>
             <div style="font-size:.76rem;color:var(--purple-ink);margin-top:5px">🌙 ${totals.nightHours.toFixed(1)} / ${reqs.night} night hrs</div>
-            ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?hoursLeft.toFixed(1)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?nightLeft.toFixed(1)+' night left':''}</div>`:''}
+            ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?fmtLeft(hoursLeft)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?fmtLeft(nightLeft)+' night left':''}</div>`:''}
           </div>
         </div>
       </div>
@@ -2424,7 +2424,7 @@ function renderHome(){
           ${reqs.night>0?`<div style="font-size:.76rem;color:var(--purple-ink);margin-top:5px">🌙 ${totals.nightHours.toFixed(1)} / ${reqs.night} night hrs</div>`:''}
           ${reqs.inclement>0?`<div style="font-size:.76rem;color:var(--accent-ink);margin-top:3px">🌧️ ${totals.inclementHours.toFixed(1)} / ${reqs.inclement} inclement hrs</div>`:''}
           ${homeCheckpointHTML(reqs,totals)}
-          ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?hoursLeft.toFixed(1)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?nightLeft.toFixed(1)+' night left':''}</div>`:inclementLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${inclementLeft.toFixed(1)} inclement left</div>`:(reqs.total>0||reqs.night>0)?`<div style="font-size:.76rem;color:var(--green-ink);margin-top:5px;font-weight:600">✅ Hours complete!</div>`:`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">No hour requirement for this state</div>`}
+          ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?fmtLeft(hoursLeft)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?fmtLeft(nightLeft)+' night left':''}</div>`:inclementLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${fmtLeft(inclementLeft)} inclement left</div>`:(reqs.total>0||reqs.night>0)?`<div style="font-size:.76rem;color:var(--green-ink);margin-top:5px;font-weight:600">✅ Hours complete!</div>`:`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">No hour requirement for this state</div>`}
           ${last?`<div style="font-size:.7rem;color:var(--muted);margin-top:4px;border-top:1px solid var(--border);padding-top:6px">Last drive: ${fmtDate(last.startTime)} · ${fmtDur(last.duration)}${daysSinceLast>=4?`<span class="stale-nudge" style="margin-left:8px">${daysSinceLast}d ago</span>`:''}</div>`:''}
           ${carHTML}
         </div>
@@ -2637,9 +2637,9 @@ function paceDateFmt(d,now=new Date()){return d.toLocaleDateString([],d.getFullY
 function paceCardHTML(p){
   if(!p)return'';
   const rate=p.rate>=0.1?p.rate.toFixed(1)+' h':'under 0.1 h';
-  const main=p.rate<=0?`No drives in the last four weeks. ${p.left.toFixed(1)} h to go.`
+  const main=p.rate<=0?`No drives in the last four weeks. ${fmtLeft(p.left,'h')} to go.`
     :p.finish?`At <b>${rate}</b> a week you finish around <b>${paceDateFmt(p.finish)}</b>.`
-    :`At <b>${rate}</b> a week, the last ${p.left.toFixed(1)} h would take over two years.`;
+    :`At <b>${rate}</b> a week, the last ${fmtLeft(p.left,'h')} would take over two years.`;
   let goal='';
   if(p.goal){
     const when=`${paceDateFmt(p.goal.date)} (${p.goal.days===1?'1 day':p.goal.days+' days'})`;
@@ -2748,7 +2748,7 @@ function goalCard(reqs,totals){
   if(daysLeft<=0){
     if(allMet)return`<div class="card" style="background:var(--green-lt);border:1.5px solid var(--green)"><div style="font-weight:700;color:var(--green-ink)">🎉 Goal date reached — requirements met!</div></div>`;
     if(!(reqs.total>0||reqs.night>0))return'';
-    const need=[hoursLeft>0?hoursLeft.toFixed(1)+' hrs':'',nightLeft>0?nightLeft.toFixed(1)+' night hrs':'',inclementLeft>0?inclementLeft.toFixed(1)+' inclement hrs':''].filter(Boolean).join(' + ');
+    const need=[hoursLeft>0?fmtLeft(hoursLeft,'hrs'):'',nightLeft>0?fmtLeft(nightLeft,'night hrs','night min'):'',inclementLeft>0?fmtLeft(inclementLeft,'inclement hrs','inclement min'):''].filter(Boolean).join(' + ');
     return`<div class="card" style="background:var(--red-lt);border:1.5px solid var(--red)"><div style="font-weight:700;color:var(--red-ink)">⚠️ Goal date passed — ${need} still needed</div></div>`;
   }
   const weeksLeft=daysLeft/7;
@@ -2773,7 +2773,7 @@ function goalCard(reqs,totals){
     </div>
     <div class="goal-card-body" id="goal-body" style="display:${goalCollapsed?'none':'block'}">
       <div style="display:flex;gap:12px;font-size:.76rem;margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,0,0,.08)">
-        <span>⏱ ${hoursLeft.toFixed(1)} total hrs left</span>${nightLeft>0?`<span>🌙 ${nightLeft.toFixed(1)} night hrs left</span>`:''}${inclementLeft>0?`<span>🌧️ ${inclementLeft.toFixed(1)} inclement hrs left</span>`:''}
+        <span>⏱ ${fmtLeft(hoursLeft,'total hrs','total min')} left</span>${nightLeft>0?`<span>🌙 ${fmtLeft(nightLeft,'night hrs','night min')} left</span>`:''}${inclementLeft>0?`<span>🌧️ ${fmtLeft(inclementLeft,'inclement hrs','inclement min')} left</span>`:''}
       </div>
     </div>
   </div>`;
@@ -4567,6 +4567,10 @@ function fmtElapsed(startTime){
   const s=Math.floor((Date.now()-new Date(startTime).getTime())/1000);
   const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
   return`${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${sec.toString().padStart(2,'0')}`;
+}
+// Hours still owed: one decimal, or whole minutes under 0.05 h so it never reads "0.0 left" (B23)
+function fmtLeft(h,unit='',minUnit='min'){
+  return h>=0.05?h.toFixed(1)+(unit?' '+unit:''):Math.max(1,Math.round(h*60))+' '+minUnit;
 }
 function fmtDur(minutes){
   if(!minutes)return'0m';

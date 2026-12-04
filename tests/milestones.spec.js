@@ -142,3 +142,22 @@ test('parent view shows "Hours complete" only when night hours are met and the s
   await openParent('AR', [sess({ duration: 90 })]);
   await expect(page.locator('.parent-badge', { hasText: 'Hours complete' })).toHaveCount(0);
 });
+
+test('under 0.05 h left reads in minutes, never "0.0 left" (B23)', async ({ page }) => {
+  // California: 50 total / 10 night; 2 minutes of total still owed, night met
+  await openApp(page, { settings: { state: 'CA', syncCode: 'ABCDEFGHJKLM' },
+    sessions: [sess({ duration: 50 * 60 - 2, nightMin: 600, nightSrc: 'manual' })] });
+  const home = await page.locator('#home-view').innerText();
+  expect(home).not.toMatch(/0\.0 (total|night|h|hrs)/);
+  expect(home).toContain('2 min total left');
+  expect(await page.evaluate(() => [fmtLeft(0.04), fmtLeft(0.05), fmtLeft(0.001, 'hrs'), fmtLeft(1.25, 'night hrs', 'night min')]))
+    .toEqual(['2 min', '0.1', '1 min', '1.3 night hrs']);
+  const link = await page.evaluate(async () => {
+    settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
+    saveSettings(); await pushSync();
+    return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
+  });
+  await page.goto(link);
+  await expect(page.locator('#parent-content')).toContainText('2 min total left');
+  await expect(page.locator('#parent-content')).not.toContainText('0.0 total left');
+});
