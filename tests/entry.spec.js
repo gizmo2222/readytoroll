@@ -196,10 +196,49 @@ test('days to goal is a whole calendar count across the fall-back DST change', a
   await openApp(page, { clock: new Date('2026-10-31T19:00:00.000Z'), settings: { state: 'CA', goalDate: '2026-11-02' }, sessions: [sess({ duration: 60 })] });
   const r = await page.evaluate(() => {
     renderHome();
-    const box = [...document.querySelectorAll('.countdown-box')].find(b => /Days to goal/.test(b.textContent));
-    return { box: box && box.querySelector('.countdown-val').textContent, goal: goalCard(getReqs(), getTotals()) };
+    return { pace: document.getElementById('pace-card').textContent, goal: goalCard(getReqs(), getTotals()) };
   });
-  expect(r.box).toBe('2');
+  expect(r.pace).toContain('(2 days)');
   expect(r.goal).toContain('2 days');
   expect(r.goal).not.toContain('3 days');
+});
+
+// Wednesday 2026-11-18, noon in Los Angeles. California: 50 h, 10 at night.
+const WED = new Date('2026-11-18T20:00:00.000Z');
+const recent = () => [3, 10, 17, 24].map(d => sess({ duration: 120, startTime: new Date(WED.getTime() - d * 86400000).toISOString() }));
+const old = () => sess({ duration: 600, startTime: '2026-09-01T20:00:00.000Z' });
+const paceText = page => page.evaluate(() => { renderHome(); const el = document.getElementById('pace-card'); return el ? el.textContent : null; });
+
+test('home pace projects the finish from the last four weeks and replaces the left tiles', async ({ page }) => {
+  // 8 h in the last 28 days is 2 h a week; 32 h left (18 logged) takes 112 days
+  await openApp(page, { clock: WED, settings: { state: 'CA' }, sessions: [old(), ...recent()] });
+  const t = await paceText(page);
+  expect(t).toContain('At 2.0 h a week you finish around Mar 10, 2027.');
+  expect(t).not.toContain('On track');
+  expect(await page.locator('.countdown-box').count()).toBe(0);
+  const p = await page.evaluate(() => homePace(sessions, getReqs(), getTotals()));
+  expect(p.rate).toBeCloseTo(2, 6);
+  expect(p.left).toBeCloseTo(32, 6);
+});
+
+test('home pace says on track, or the weekly hours a goal date needs, or that it passed', async ({ page }) => {
+  await openApp(page, { clock: WED, settings: { state: 'CA', goalDate: '2026-12-31' }, sessions: [old(), ...recent()] });
+  expect(await paceText(page)).toContain('Need 5.2 h a week to finish by Dec 31 (43 days)');   // 32 h over 43 days
+  await page.evaluate(() => { settings.goalDate = '2027-12-01'; });
+  expect(await paceText(page)).toContain('On track for Dec 1, 2027 (378 days)');
+  await page.evaluate(() => { settings.goalDate = '2026-11-18'; });
+  expect(await paceText(page)).toContain('Goal date Nov 18 has passed');
+});
+
+test('home pace with no recent drives, a crawl, nothing owed, no drives or no requirement', async ({ page }) => {
+  await openApp(page, { clock: WED, settings: { state: 'CA' }, sessions: [old()] });
+  expect(await paceText(page)).toContain('No drives in the last four weeks. 40.0 h to go.');
+  await page.evaluate(() => { sessions.push({ id: 'crawl', startTime: new Date(Date.now() - 86400000).toISOString(), duration: 1 }); });
+  expect(await paceText(page)).toContain('under 0.1 h a week, the last 40.0 h would take over two years');
+  await page.evaluate(() => { sessions = [{ id: 'all', startTime: new Date().toISOString(), duration: 3000, nightMin: 600 }]; });
+  expect(await paceText(page)).toBeNull();
+  await page.evaluate(() => { sessions = []; });
+  expect(await paceText(page)).toBeNull();
+  await page.evaluate(() => { sessions = [{ id: 'ar', startTime: new Date().toISOString(), duration: 60 }]; settings.state = 'AR'; });
+  expect(await paceText(page)).toBeNull();
 });
