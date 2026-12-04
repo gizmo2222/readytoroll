@@ -39,7 +39,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (343 tests; under a minute; it starts its own server on port 4173).
+Run the suite (345 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -168,7 +168,8 @@ open the range you need.
 | `tests/screens.shots.js`, `playwright.shots.config.js` | 150 | UI review screenshots and audits (not part of the suite; see Build, run, test) |
 | `tests/coverage-report.js`, `tests/mutate.js`, `tests/mutants/` | | Coverage report and mutation runner (see Build, run, test). `RTR_SERVE_ROOT` / `RTR_TEST_PORT` point a run at a copy; `helpers.appRoot` is that folder |
 | `tests/serve.js`, `playwright.config.js` | | Static server on 4173; Chromium, service workers blocked |
-| `.github/workflows/deploy.yml` | | Version bump + SFTP upload list |
+| `.github/workflows/deploy.yml` | | Version bump + SFTP upload list; `actions/checkout` pinned to a commit SHA (tag in a comment); SFTP still uses `sshpass` until a key secret exists |
+| `tests/workflow.spec.js` | 29 | Every workflow `uses:` pinned to a 40-hex SHA with its tag; deploy checks `.github/known_hosts` strictly |
 | `docs/state-requirements.md` | | Audit of `STATE_REQS` against official sources (checked 2026-11-05) |
 | `docs/research.md` | 393 | Competitor research (phase 8): landscape and prices, what rivals do better, the empty-home answer (section 4), 17 ranked features (section 5), what not to build |
 | `docs/overhaul-state.md`, `docs/overhaul-findings.md`, `docs/overhaul-summary.md` | | Overhaul ledger, deferred and unconfirmed findings per phase, and the end-of-overhaul summary with the top ten next steps |
