@@ -161,3 +161,31 @@ test('under 0.05 h left reads in minutes, never "0.0 left" (B23)', async ({ page
   await expect(page.locator('#parent-content')).toContainText('2 min total left');
   await expect(page.locator('#parent-content')).not.toContainText('0.0 total left');
 });
+
+async function openParentView(page, state, sessions) {
+  await openApp(page, { settings: { state, syncCode: 'ABCDEFGHJKLM' }, sessions });
+  const link = await page.evaluate(async () => {
+    settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
+    saveSettings(); await pushSync();
+    return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
+  });
+  await page.goto(link);
+  await expect(page.locator('#parent-content')).toContainText('Parent View');
+}
+
+test('the parent view shows inclement hours and what is left where the state needs them (B24)', async ({ page }) => {
+  // Pennsylvania: 65 total / 10 night / 5 inclement; total and night met, 2 h of the 5 inclement done
+  await openParentView(page, 'PA', [sess({ duration: 53 * 60, nightMin: 0, nightSrc: 'manual' }),
+    sess({ duration: 10 * 60, nightMin: 600, nightSrc: 'manual' }),
+    sess({ duration: 120, nightMin: 0, nightSrc: 'manual', weather: { code: 66 } })]);
+  await expect(page.locator('.parent-inclement')).toHaveText('🌧️ 2.0 / 5 inclement hrs');
+  await expect(page.locator('#parent-content')).toContainText('3.0 inclement left');
+  await expect(page.locator('#parent-content')).not.toContainText('total left');
+  await expect(page.locator('.parent-badge', { hasText: 'Hours complete' })).toHaveCount(0);
+});
+
+test('the parent view has no inclement line where the state has no inclement rule (B24)', async ({ page }) => {
+  await openParentView(page, 'CA', [sess({ duration: 90, weather: { code: 66 } })]);
+  await expect(page.locator('.parent-inclement')).toHaveCount(0);
+  await expect(page.locator('#parent-content')).not.toContainText('inclement');
+});
