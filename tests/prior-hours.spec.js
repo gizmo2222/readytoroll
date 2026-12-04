@@ -5,7 +5,7 @@ const { test, expect, openApp, sess } = require('./helpers');
 const PARENT_LINK = async page => page.evaluate(async () => {
   settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
   saveSettings(); await pushSync();
-  return `/readytoroll.html?parent=${settings.parent.token}#k=${settings.parent.key}`;
+  return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
 });
 
 test('starting hours add to total and night but not to drives or the average', async ({ page }) => {

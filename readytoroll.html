@@ -1415,7 +1415,7 @@ function gpsWarnHTML(){
 const SYNC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SYNC_CODE_LEN = 12;
 const SYNC_KDF_ITER = 310000;
-let syncKeys = null;   // { code, id, key } cached for the current sync code
+let syncKeys = null;   // { code, id, key, write } cached for the current sync code
 
 const b64u = {
   enc: buf => {
@@ -1443,7 +1443,9 @@ function genSyncCode() {
   return out;
 }
 
-// One slow derivation per code: first half → storage ID, second half → AES key
+// One slow derivation per code: first half → storage ID, second half → AES key.
+// The write secret comes from all of it through HKDF with its own label, so the write keys
+// the server sees reveal neither the code, the ID's other half, nor the AES key.
 async function deriveSyncKeys(code) {
   if (syncKeys && syncKeys.code === code) return syncKeys;
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
@@ -1452,8 +1454,19 @@ async function deriveSyncKeys(code) {
     base, 512);
   const id  = toHex(bits.slice(0, 32));
   const key = await crypto.subtle.importKey('raw', bits.slice(32, 64), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  syncKeys = { code, id, key };
+  const hk  = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+  const write = await crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('readytoroll/sync/v2/write') },
+    hk, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
+  syncKeys = { code, id, key, write };
   return syncKeys;
+}
+
+// The write key the server checks for one blob ID (the sync blob or a parent token): every
+// device with the sync code can make it, a parent holding only the link cannot (B20)
+async function writeKeyFor(code, id) {
+  const { write } = await deriveSyncKeys(code);
+  return toHex(await crypto.subtle.sign('HMAC', write, new TextEncoder().encode(id)));
 }
 
 async function importParentKey(b64) {
@@ -1472,8 +1485,11 @@ async function unseal(key, blob) {
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
-async function syncCall(action, payload) {
-  const r = await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...payload }) });
+// writeKey goes in a header for put and delete; get never needs one
+async function syncCall(action, payload, writeKey) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (writeKey) headers['X-Write-Key'] = writeKey;
+  const r = await fetch(SYNC_URL, { method: 'POST', headers, body: JSON.stringify({ action, ...payload }) });
   const d = await r.json().catch(() => ({ ok: false, error: 'Bad response' }));
   d.status = r.status;
   return d;
@@ -1599,16 +1615,19 @@ async function pushSyncNow() {
     const sealSync = () => seal(key, { v: 2, sessions, deleted: tombstoneList(), supervisors: supList(), parent: settings.parent || null, parentAt: settings.parentAt || 0 });
     const blob = await sealSync();
     if (blob.length > SYNC_MAX_BLOB) { syncStatus = 'big'; updateSyncUI(); return false; }
-    let d = await syncCall('put', { id, blob });
+    const wk = await writeKeyFor(settings.syncCode, id);
+    let d = await syncCall('put', { id, blob }, wk);
     if (!d.ok) throw new Error(d.error || 'Push failed');
     if (settings.parent) {
       const pkey = await importParentKey(settings.parent.key);
-      const p = await syncCall('put', { id: settings.parent.token, blob: await seal(pkey, { v: 2, ...parentSummary() }) });
-      if (p.status === 410) {
-        // The server says this link was revoked (this device held it with a skewed clock): forget it with
+      const ptok = settings.parent.token;
+      const p = await syncCall('put', { id: ptok, blob: await seal(pkey, { v: 2, ...parentSummary() }) }, await writeKeyFor(settings.syncCode, ptok));
+      if (p.status === 410 || p.status === 403) {
+        // The server says this link was revoked (this device held it with a skewed clock), or someone else
+        // holds its write key (a leaked token claimed before this device keyed it): forget it with
         // parentAt 0, so the other devices' newer link wins, and take it back out of the sync blob
         settings.parent = null; settings.parentAt = 0; saveSettings();
-        d = await syncCall('put', { id, blob: await sealSync() });
+        d = await syncCall('put', { id, blob: await sealSync() }, wk);
         if (!d.ok) throw new Error(d.error || 'Push failed');
       } else if (!p.ok) throw new Error(p.error || 'Parent update failed');
     }
@@ -1674,8 +1693,9 @@ async function disconnectSync(){
   renderSettings();toast('Sync disconnected');
 }
 
+// Token and key both after "#", so neither reaches a server log or a Referer (B20)
 function parentLinkURL() {
-  return location.href.split(/[?#]/)[0] + '?parent=' + settings.parent.token + '#k=' + settings.parent.key;
+  return location.href.split(/[?#]/)[0] + '#p=' + settings.parent.token + '&k=' + settings.parent.key;
 }
 
 async function shareParentLink(){
@@ -1710,7 +1730,7 @@ async function revokeParentToken(){
   const old = settings.parent;
   if (await createParentLink()) {
     let gone = true;
-    if (old) { const r = await syncCall('delete', { id: old.token }).catch(()=>null); gone = !!(r && r.ok); }
+    if (old) { const r = await writeKeyFor(settings.syncCode, old.token).then(wk => syncCall('delete', { id: old.token }, wk)).catch(()=>null); gone = !!(r && r.ok); }
     renderSettings();
     toast(gone ? 'Parent link revoked and regenerated' : 'Old link could not be removed — try again online');
   }
@@ -2010,7 +2030,7 @@ async function initParentView(token){
   overlay.classList.add('show');
   const contentEl=document.getElementById('parent-content');
   try{
-    // The decryption key is after "#k=" in the link; browsers never send it to the server
+    // The decryption key is after "#" in the link (k=); browsers never send it to the server
     const keyB64=new URLSearchParams(location.hash.slice(1)).get('k');
     if(!keyB64)throw new Error('old-link');
     const d=await syncCall('get',{id:token});
@@ -3845,8 +3865,8 @@ async function clearAllData(){
     let ok=false;
     try{
       const {id}=await deriveSyncKeys(code);
-      const r=await syncCall('delete',{id});
-      const p=settings.parent?await syncCall('delete',{id:settings.parent.token}):{ok:true};
+      const r=await syncCall('delete',{id},await writeKeyFor(code,id));
+      const p=settings.parent?await syncCall('delete',{id:settings.parent.token},await writeKeyFor(code,settings.parent.token)):{ok:true};
       ok=!!(r.ok&&p.ok);
     }catch{ok=false;}
     if(!ok&&!confirm("Couldn't remove the cloud copy. Clear this device anyway? Your cloud copy stays and you can reconnect with your code."))return;
@@ -4667,8 +4687,10 @@ if('serviceWorker' in navigator){
 
 // ── Check for parent view ──
 (function(){
-  const params=new URLSearchParams(location.search);
-  const parentCode=params.get('parent');
+  // New links carry the token in the fragment (#p=…&k=…); links made before B20 use ?parent=…#k=…
+  // A parent link opened in a tab already showing the app only changes the hash: load it properly
+  addEventListener('hashchange',()=>{if(new URLSearchParams(location.hash.slice(1)).get('p'))location.reload();});
+  const parentCode=new URLSearchParams(location.hash.slice(1)).get('p')||new URLSearchParams(location.search).get('parent');
   // Parent tokens are 32-char lowercase hex (128-bit random)
   if(parentCode&&/^[0-9a-f]{32}$/i.test(parentCode)){
     applyTheme();
@@ -4676,7 +4698,7 @@ if('serviceWorker' in navigator){
     return; // skip normal init
   }
   if(parentCode){
-    // Something is in ?parent= but it's not a valid token
+    // Something is in the parent slot but it's not a valid token
     document.body.innerHTML='<div style="padding:40px;text-align:center;font-family:sans-serif"><p>This parent link is invalid or has expired.</p><a href="'+location.pathname+'">Open app</a></div>';
     return;
   }

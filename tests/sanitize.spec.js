@@ -132,11 +132,13 @@ test('parent summary keeps only known tags and the parent view escapes what it s
     settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
     saveSettings(); await pushSync();
     const summary = parentSummary();
-    // Someone holding the link key uploads a summary with a hostile tag and driver name
+    // A summary with a hostile tag and driver name, written with the blob's write key (B20: the link
+    // alone can no longer write it, but a legacy keyless blob or a rogue device still could)
     const tampered = { v: 2, ...summary, driverName: img };
     tampered.sessions[0].tags = [img];
-    await syncCall('put', { id: settings.parent.token, blob: await seal(await importParentKey(settings.parent.key), tampered) });
-    return { summary: parentSummary(), link: `/readytoroll.html?parent=${settings.parent.token}#k=${settings.parent.key}` };
+    await syncCall('put', { id: settings.parent.token, blob: await seal(await importParentKey(settings.parent.key), tampered) },
+      await writeKeyFor(settings.syncCode, settings.parent.token));
+    return { summary: parentSummary(), link: `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}` };
   }, IMG);
   expect(summary.sessions[0].tags).toEqual(['highway']);
   await page.goto(link);
@@ -151,12 +153,12 @@ test('a forged parent blob cannot inject markup through the hour requirements or
   await openApp(page, { settings: { syncCode: 'ABCDEFGHJKLM' } });
   const link = await page.evaluate(async img => {
     const p = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
-    // A blob written by someone holding the parent token: numbers replaced with markup, junk sessions
+    // A blob written by whoever first claimed the parent token: numbers replaced with markup, junk sessions
     const forged = { v: 2, driverName: 'Sam', reqs: { total: img, night: img, inclement: img, stateName: img },
       sessions: [{ id: 'ok1', startTime: '2026-10-01T21:00:00.000Z', duration: 90, tags: [] },
         { id: img, startTime: img, duration: img }, 'junk', null] };
-    await syncCall('put', { id: p.token, blob: await seal(await importParentKey(p.key), forged) });
-    return `/readytoroll.html?parent=${p.token}#k=${p.key}`;
+    await syncCall('put', { id: p.token, blob: await seal(await importParentKey(p.key), forged) }, 'ab'.repeat(32));
+    return `/readytoroll.html#p=${p.token}&k=${p.key}`;
   }, IMG);
   await page.goto(link);
   await expect(page.locator('#parent-content')).toContainText('1.5');
