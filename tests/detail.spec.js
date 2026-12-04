@@ -187,6 +187,38 @@ test('share falls back to downloading the PNG when sharing is unavailable', asyn
   await expect(page.locator('#toast')).toContainText('saved to downloads');
 });
 
+// B13: the share card carries no location. It draws no route (so nothing to trim at the start or end), and no
+// address, supervisor or note text; a drive with a long route draws exactly the same paths as one without.
+test('the share card shares no route, place, supervisor or note', async ({ page }) => {
+  const route = Array.from({ length: 120 }, (_, i) => ({ lat: 34.1 + i / 1000, lng: -118.3, t: 1790000000000 + i * 1000, speed: 30 }));
+  const place = { lat: 34.1, lng: -118.3, name: '742 Evergreen Terrace, Springfield' };
+  await openApp(page, { sessions: [
+    sess({ id: 'r1', route, distance: 4.2, startLocation: place, endLocation: place, supervisor: 'Marge Simpson', supervisorLicense: 'D1234567', notes: 'left from home' }),
+    sess({ id: 'r0', startTime: '2026-10-02T21:00:00.000Z' }),
+  ] });
+  await stubShare(page, 'none');
+  await page.evaluate(() => {
+    const P = CanvasRenderingContext2D.prototype;
+    window.__card = { text: [], paths: 0 };
+    const t = P.fillText; P.fillText = function (s, ...a) { window.__card.text.push(String(s)); return t.call(this, s, ...a); };
+    for (const k of ['lineTo', 'arc', 'arcTo', 'quadraticCurveTo', 'bezierCurveTo']) {
+      const f = P[k]; P[k] = function (...a) { window.__card.paths++; return f.apply(this, a); };
+    }
+  });
+  const card = async id => {
+    await open(page, id);
+    await page.evaluate(() => { window.__card = { text: [], paths: 0 }; });
+    await Promise.all([page.waitForEvent('download'), page.evaluate(() => shareSession())]);
+    return page.evaluate(() => window.__card);
+  };
+  const withRoute = await card('r1');
+  const text = withRoute.text.join(' | ');
+  for (const secret of ['Evergreen', 'Springfield', 'Marge', 'D1234567', 'from home', '34.1', '118.3']) expect(text).not.toContain(secret);
+  expect(text).toContain('4.20 mi');
+  const without = await card('r0');
+  expect(withRoute.paths).toBe(without.paths);
+});
+
 test('saving notes persists them, stamps updatedAt and closes the modal', async ({ page }) => {
   await openApp(page, { sessions: [sess({ id: 'n1', notes: 'old' })], clock: new Date('2026-10-05T12:00:00.000Z') });
   await open(page, 'n1');
