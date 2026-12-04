@@ -138,6 +138,9 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .pre-sub{display:block;color:var(--muted);font-size:.76rem;margin-top:2px;line-height:1.4}
 .pre-links{font-size:.78rem;padding:8px 4px 0;color:var(--muted)}
 .pre-links a{color:var(--accent-ink);font-weight:600}
+.backfill{margin-top:6px;text-align:center}
+.backfill summary{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:.8rem;font-weight:600;color:var(--muted);cursor:pointer}
+.backfill-chips{justify-content:center;margin:4px 0 2px}
 #drive-pre h2{font-size:1.4rem;font-weight:800;margin-bottom:8px}
 #drive-pre p{color:var(--muted);font-size:.85rem;margin-bottom:24px;line-height:1.5}
 .btn-big{width:100%;padding:16px;font-size:1rem;font-weight:700;border:none;border-radius:var(--radius);cursor:pointer}
@@ -2829,13 +2832,26 @@ function togglePreCheck(el){
 }
 function syncPreSupItem(){const el=document.querySelector('#pre-check [data-check="sup"]');if(el)setPreItem(el,!!supById(settings.lastSupervisorId));}
 
+// Consecutive fixes further apart than this are a GPS gap (tunnel, lost signal, app in the background): drawn as a gap
+const GAP_METERS=500;
+let driveSegs=[];
+function routeSegments(route){
+  const segs=[];let prev=null;
+  for(const p of routePoints({route})){
+    if(!prev||haversineMeters(prev[0],prev[1],p[0],p[1])>GAP_METERS)segs.push([]);
+    segs[segs.length-1].push([p[0],p[1]]);prev=p;
+  }
+  return segs;
+}
+
 const OSM_TILES='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 function initDriveMap(){
   driveMap=L.map('drive-map',{zoomControl:true,attributionControl:true});
   L.tileLayer(OSM_TILES,{attribution:'© <a href="https://openstreetmap.org">OSM</a>'}).addTo(driveMap);
   drivePolyline=L.polyline([],{color:'var(--accent)',weight:4,opacity:.85}).addTo(driveMap);
+  driveSegs=activeSession?routeSegments(activeSession.route):[];
   if(activeSession&&activeSession.route.length>0){
-    drivePolyline.setLatLngs(activeSession.route.map(p=>[p[0],p[1]]));
+    drivePolyline.setLatLngs(driveSegs);
     const last=activeSession.route[activeSession.route.length-1];
     driveMap.setView([last[0],last[1]],15);
     setPulseMarker(last[0],last[1]);
@@ -2878,7 +2894,38 @@ function renderDrivePanel(){
       <span style="overflow:hidden;text-overflow:ellipsis">${esc(s.startLocation?.city||s.startLocation?.address||'📍 Locating…')}</span>
     </div>
     <div id="stop-notice" role="status" aria-live="polite"></div>
-    <button class="btn-big btn-stop" onclick="stopDrive()">Stop Drive</button>`;
+    <button class="btn-big btn-stop" onclick="stopDrive()">Stop Drive</button>
+    ${backfillHTML(s)}`;
+}
+
+// Forgotten start: move the live drive's start back from the moment Start was tapped, never into the last saved drive
+const BACKFILL_MIN=[5,10,15,20,30];
+let backfillOpen=false;   // stays open across panel re-renders (weather, address)
+function backfillHTML(s){
+  const on=s.backfillMin||0;
+  return `<details class="backfill" id="backfill"${on||backfillOpen?' open':''} ontoggle="backfillOpen=this.open"><summary>Forgot to tap Start?</summary>
+    <div class="qa-chips backfill-chips" role="group" aria-label="How long before tapping Start the drive began">
+      ${[0,...BACKFILL_MIN].map(m=>`<button type="button" class="qa-chip${m===on?' active':''}" aria-pressed="${m===on}" data-min="${m}" onclick="backfillStart(${m})">${m?m+' min earlier':'When I tapped'}</button>`).join('')}
+    </div></details>`;
+}
+function backfillStart(min){
+  const s=activeSession;
+  if(!s)return;
+  if(typeof s.tappedAt!=='number')s.tappedAt=new Date(s.startTime).getTime()+(s.backfillMin||0)*60000;
+  const tap=s.tappedAt;
+  const prevEnd=sessions.reduce((m,x)=>{
+    const st=Date.parse(x.startTime),e=x.endTime?Date.parse(x.endTime):st+(Number(x.duration)||0)*60000;
+    return Number.isFinite(e)&&e<=tap&&e>m?e:m;
+  },0);
+  const start=Math.max(tap-min*60000,prevEnd);
+  const got=Math.max(0,Math.round((tap-start)/60000));
+  s.startTime=new Date(start).toISOString();
+  s.backfillMin=got;
+  checkpointDrive(true);
+  document.querySelectorAll('#backfill [data-min]').forEach(b=>{const m=+b.dataset.min===got;b.classList.toggle('active',m);b.setAttribute('aria-pressed',m);});
+  const timer=document.getElementById('drive-timer');if(timer)timer.textContent=fmtElapsed(s.startTime);
+  const el=document.getElementById('home-elapsed');if(el)el.textContent=fmtElapsed(s.startTime);
+  toast(got<min?`Start moved back ${got} min: your last drive ended at ${fmtTime(new Date(prevEnd).toISOString())}`:got?`Start moved back ${got} min ✓`:'Start time reset to when you tapped');
 }
 
 // ── Crash safety: the live drive is checkpointed to rtr_active (device only: never synced, exported or shared) ──
@@ -2948,14 +2995,14 @@ const GPS_WATCH_OPTS={enableHighAccuracy:true,maximumAge:5000,timeout:15000};
 async function startDrive(){
   if(activeSession)return;   // double tap: one drive, one timer, one GPS watch
   vibrate([30,50,30]);
-  preChecks={phone:false,sup:false,screen:false};   // the next drive starts with a fresh checklist
+  preChecks={phone:false,sup:false,screen:false};backfillOpen=false;   // the next drive starts with a fresh checklist
   activeSession={
     id:genId(),startTime:new Date().toISOString(),endTime:null,
     duration:0,isNight:sunAltitude(Date.now(),...driveLatLng(null))<SUN_DOWN_DEG,
     startLocation:null,endLocation:null,weather:null,
     route:[],distance:0,lastSpeed:null,maxSpeed:null,avgSpeed:null,
     speedSamples:[],notes:'',...supFields(supById(settings.lastSupervisorId)),   // the pick on the idle screen
-    lastMovedAt:Date.now()
+    lastMovedAt:Date.now(),tappedAt:Date.now()
   };
   ckptWarned=false;
   checkpointDrive(true);
@@ -3016,7 +3063,8 @@ function handleFirstFix(pos,watchId){
   if(driveMap){
     driveMap.setView([lat,lng],15);
     setPulseMarker(lat,lng);
-    if(drivePolyline)drivePolyline.setLatLngs([[lat,lng]]);
+    driveSegs=[[[lat,lng]]];
+    if(drivePolyline)drivePolyline.setLatLngs(driveSegs);
   }
   // Keep recording while weather and the start address load
   gpsWatchId=navigator.geolocation.watchPosition(onPosition,err=>console.warn('GPS:',err.message),GPS_WATCH_OPTS);
@@ -3043,18 +3091,22 @@ function onPosition(pos){
     if(topEl)topEl.textContent=activeSession.maxSpeed.toFixed(0);
   }
   const route=activeSession.route;
+  let gap=false;
   if(route.length>0){
     const last=route[route.length-1];
     const d=haversineMeters(last[0],last[1],lat,lng);
     if(d<5)return;
+    gap=d>GAP_METERS;
   }
   route.push([lat,lng,altitude,mph]);
   activeSession.lastMovedAt=Date.now();
   checkpointDrive(false,true);
   const milesEl=document.getElementById('drive-miles');
   if(milesEl)milesEl.textContent=routeDistMiles(route).toFixed(2);
-  // Append to polyline instead of rebuilding entire array
-  if(drivePolyline){const ll=drivePolyline.getLatLngs();ll.push(L.latLng(lat,lng));drivePolyline.setLatLngs(ll);}
+  // A jump after lost signal starts a new segment, so the map shows a gap instead of a straight line
+  if(gap||!driveSegs.length)driveSegs.push([]);
+  driveSegs[driveSegs.length-1].push([lat,lng]);
+  if(drivePolyline)drivePolyline.setLatLngs(driveSegs);
   if(driveMap){
     setPulseMarker(lat,lng);
     // Animate pan every 5th point; otherwise just re-centre silently
@@ -3128,7 +3180,7 @@ async function stopDrive({auto=false,endAt=null}={}){
   if(s.speedSamples.length)
     s.avgSpeed=s.speedSamples.reduce((a,b)=>a+b,0)/s.speedSamples.length;
   applyNightSplit(s);
-  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned'])delete s[k];
+  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','backfillMin'])delete s[k];
   // An accidental Start/Stop tap is not a drive: no history row, no streak, no milestone
   if(s.duration<1&&s.distance<0.05){
     toast('Drive too short to log');
@@ -3337,7 +3389,7 @@ function initDetailMap(s){
   detailMap=L.map('detail-map',{zoomControl:false,attributionControl:false});
   L.tileLayer(OSM_TILES).addTo(detailMap);
   const latlngs=pts.map(p=>[p[0],p[1]]);
-  const line=L.polyline(latlngs,{color:'var(--accent)',weight:4,opacity:.85}).addTo(detailMap);
+  const line=L.polyline(routeSegments(pts),{color:'var(--accent)',weight:4,opacity:.85}).addTo(detailMap);
   L.circleMarker(latlngs[0],{radius:8,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).addTo(detailMap);
   L.circleMarker(latlngs[latlngs.length-1],{radius:8,color:'#fff',weight:2,fillColor:'#dc2626',fillOpacity:1}).addTo(detailMap);
   detailMap.fitBounds(line.getBounds(),{padding:[20,20]});

@@ -244,3 +244,42 @@ test('a failing checkpoint write toasts once per drive and does not break record
   expect(await page.evaluate(() => window.__toasts.filter(m => /could be lost/.test(m)).length)).toBe(1);
   expect(await page.evaluate(() => activeSession.route.length)).toBeGreaterThan(2);
 });
+
+test('forgotten start: the start moves back from the tap, never into the last saved drive, and the extra keys are not saved', async ({ page }) => {
+  const prev = sess({ id: 'prev', startTime: '2026-10-01T17:00:00.000Z', duration: 50 });   // ended 17:50Z
+  await openApp(page, { clock: CLOCK, sessions: [prev] });
+  await startDriving(page);
+  const tap = await page.evaluate(() => activeSession.tappedAt);
+  await page.locator('#backfill summary').click();
+  await page.locator('#backfill [data-min="5"]').click();
+  expect(await page.evaluate(() => Date.parse(activeSession.startTime))).toBe(tap - 5 * 60000);
+  await expect(page.locator('#backfill [data-min="5"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(Date.parse((await read(page, 'rtr_active')).startTime)).toBe(tap - 5 * 60000);   // checkpointed at once
+  // 20 minutes would overlap the drive that ended at 17:50Z: clamped, and the toast says why
+  await page.locator('#backfill [data-min="20"]').click();
+  expect(await page.evaluate(() => activeSession.startTime)).toBe('2026-10-01T17:50:00.000Z');
+  expect(await toastText(page)).toContain('your last drive ended');
+  await page.locator('#backfill [data-min="0"]').click();
+  expect(await page.evaluate(() => Date.parse(activeSession.startTime))).toBe(tap);
+  await page.locator('#backfill [data-min="10"]').click();
+  await drive(page, 5);
+  await page.evaluate(() => stopDrive());
+  const saved = (await read(page, 'rtr_sessions')).find(s => s.id !== 'prev');
+  expect(Date.parse(saved.startTime)).toBe(tap - 10 * 60000);
+  expect(saved.duration).toBeGreaterThanOrEqual(15);
+  expect(saved).not.toHaveProperty('tappedAt');
+  expect(saved).not.toHaveProperty('backfillMin');
+});
+
+test('a GPS gap is drawn as a gap: fixes more than 500 m apart start a new line segment', async ({ page }) => {
+  await openApp(page, { clock: CLOCK });
+  expect(await page.evaluate(() => routeSegments([[34.05, -118.24], [34.0505, -118.24], [34.07, -118.24], [34.0705, -118.24]]).map(s => s.length))).toEqual([2, 2]);
+  expect(await page.evaluate(() => routeSegments([[34.05, -118.24], [34.0505, -118.24], ['x', 1]]).length)).toBe(1);   // bad points skipped
+  expect(await page.evaluate(() => routeSegments([]))).toEqual([]);
+  await startDriving(page);
+  await drive(page, 3);
+  expect(await page.evaluate(() => driveSegs.map(s => s.length))).toEqual([4]);
+  await drive(page, 2, { from: [34.08, -118.24] });   // about 3 km on: signal came back somewhere else
+  expect(await page.evaluate(() => driveSegs.map(s => s.length))).toEqual([4, 2]);
+  expect(await page.evaluate(() => activeSession.route.length)).toBe(6);   // every fix is still recorded
+});
