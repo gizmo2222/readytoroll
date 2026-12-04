@@ -3570,6 +3570,9 @@ function renderSettings(){
       <button class="btn-outline" onclick="importData()">Import JSON</button>
       <button class="btn-outline" onclick="printLog()">Print Log</button>
     </div>
+    ${FORMS[settings.state]?`<div class="btn-row" style="margin-top:10px">
+      <button class="btn-outline" id="print-form-btn" onclick="printLog('form')">${esc(FORMS[settings.state].button)}</button>
+    </div>`:''}
     <div class="section-title">⚠️ Danger Zone</div>
     <div class="btn-row"><button class="btn-danger" onclick="clearAllData()">Clear All Data</button></div>
     <div style="height:24px"></div>
@@ -3830,7 +3833,60 @@ function download(filename,content,mime){
   a.download=filename;a.click();URL.revokeObjectURL(a.href);
 }
 
-function printLog(){
+// State-form print (B7). FORMS[state] lays the log out like that state's official log; printLog('form')
+// uses it and falls back to the generic record. Prints happen on the device only; nothing is sent anywhere.
+// Category drives (TX observation/instruction) don't count toward the practice hours, so forms leave them out.
+function formDrives(){
+  return sessions.filter(s=>!sessionCategory(s)&&s.startTime)
+    .sort((a,b)=>new Date(a.startTime)-new Date(b.startTime))
+    .map(s=>{const total=Math.max(0,Math.round(s.duration||0)),night=Math.min(total,Math.round(sessionNightMin(s)));return{s,total,night,day:total-night};});
+}
+function formSum(rows){return rows.reduce((t,r)=>({day:t.day+r.day,night:t.night+r.night,total:t.total+r.total}),{day:0,night:0,total:0});}
+const fH=min=>String(Math.floor((min||0)/60)), fM=min=>String((min||0)%60);
+function fmtHM(min){min=Math.round(min||0);return`${Math.floor(min/60)} h ${min%60} m`;}
+function fmtFormDate(iso){return new Date(iso).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'});}
+function fmtFormTime(iso){return new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
+// A labelled blank to fill by hand, or prefilled with (escaped) text
+function formField(label,value){return`<div class="ff"><div class="ff-line">${esc(value||'')}&nbsp;</div><div class="ff-label">${label}</div></div>`;}
+function formNote(f){return`<p class="form-note">Prepared with ReadyToRoll in the layout of ${esc(f.code)} (rev. ${esc(f.rev)}). It is not the official form: check that your licensing office accepts it, or copy the entries onto the official form at ${esc(f.url)}</p>`;}
+function missingLicenseNote(rows){
+  const n=rows.filter(r=>!(r.s.supervisorLicense||'').trim()).length;
+  return n?`<p class="form-warn">${n} drive${n===1?' has':'s have'} no supervisor licence number. Add it in History or write it in before signing.</p>`:'';
+}
+
+const FORMS={
+  OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
+    url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows);
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td>${esc(r.s.supervisor||'')}</td><td>${esc(r.s.supervisorLicense||'')}</td>`+
+        `<td>${fmtFormTime(r.s.startTime)}</td><td>${r.s.endTime?fmtFormTime(r.s.endTime):''}</td>`+
+        `<td class="num">${fH(r.day)}</td><td class="num">${fM(r.day)}</td><td class="num">${fH(r.night)}</td><td class="num">${fM(r.night)}</td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Ohio temporary permit holder: 50 hours of supervised driving, at least 10 of them at night</p>
+  <div class="ff-grid">
+    ${formField('Temporary instruction permit I.D. #')}${formField('Name of temporary permit holder',settings.driverName)}${formField('Address')}
+    ${formField('City, state, ZIP code')}${formField('Name of eligible adult')}${formField('Driver licence / I.D. card #')}
+    ${formField('Relationship to permit holder')}${formField('Address')}${formField('E-mail address or telephone #')}
+  </div>
+  <p class="attest">Affidavit: the eligible adult attests, before a notary, that the permit holder truthfully recorded in the Supervised Driving Log at least 50 hours of driving, including 10 hours at night. Night runs from half an hour after sunset to half an hour before the next sunrise. The eligible adult is the parent, guardian or custodian, or a person over 21 acting in loco parentis.</p>
+  <div class="sig"><div class="sig-line">Signature of eligible adult</div></div>
+  <div class="notary">
+    <p>Sworn to and subscribed in my presence this ______ day of ______________, 20____ in ______________________ County, State of ______________.</p>
+    <div class="sig"><div class="sig-line">Signature of Notary Public</div><div class="sig-line">My commission expires</div><div class="seal">(Notary Seal)</div></div>
+  </div>
+  <h2 class="page-break">Supervised Driving Log</h2>
+  <p><strong>Permit holder:</strong> ${esc(settings.driverName||'_____________________')}</p>
+  ${missingLicenseNote(rows)}
+  <table class="form-table"><thead><tr><th rowspan="2">Date</th><th rowspan="2">Supervising licensed driver name</th><th rowspan="2">Supervising adult Ohio driver licence #</th><th colspan="2">Start &amp; end time</th><th colspan="2">Total day time</th><th colspan="2">Total night time</th></tr>
+  <tr><th>Start</th><th>End</th><th>Hours</th><th>Minutes</th><th>Hours</th><th>Minutes</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="5"><strong>Totals</strong> (${fmtHM(t.total)})</td><td class="num">${fH(t.day)}</td><td class="num">${fM(t.day)}</td><td class="num">${fH(t.night)}</td><td class="num">${fM(t.night)}</td></tr></tfoot></table>
+  <p>Minimum of 50 hours of supervised driving: 40 hours of day time and 10 hours of night time. Night time here starts half an hour after sunset and ends half an hour before sunrise.</p>`;
+    }},
+};
+
+function genericLogHTML(){
   const reqs=getReqs(),totals=getTotals();
   const rows=sessions.map(s=>`<tr>
     <td>${fmtDate(s.startTime)}</td>
@@ -3844,12 +3900,7 @@ function printLog(){
     <td>${esc((s.notes||'').substring(0,40))}</td>
   </tr>`).join('');
   const skillRows=SKILLS.map(sk=>{const sd=skillsData[sk.id];return`<tr><td>${sk.label}</td><td>${sk.cat}</td><td>${typeof sd?.status==='string'?esc(sd.status.replace('_',' ')):'not started'}</td><td>${sd?.lastPracticed?fmtDate(sd.lastPracticed):''}</td></tr>`;}).join('');
-  const w=window.open('','_blank');
-  if(!w){toast('Allow pop-ups to print, or use Export');return;}
-  w.document.write(`<!DOCTYPE html><html><head><title>ReadyToRoll — ${esc(settings.driverName||'Driver')}</title>
-  <style>body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1{font-size:18px;margin-bottom:4px}h2{font-size:13px;margin:20px 0 8px;border-bottom:1px solid #ccc;padding-bottom:4px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th{background:#f1f5f9;text-align:left;padding:5px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.5px}td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:11px}.sig{margin-top:32px;display:flex;gap:40px}.sig-line{flex:1;border-top:1px solid #000;padding-top:4px;font-size:10px}@media print{button{display:none}}</style>
-  </head><body>
-  <h1>ReadyToRoll — Supervised Driving Record</h1>
+  return`<h1>ReadyToRoll — Supervised Driving Record</h1>
   <p><strong>Driver:</strong> ${esc(settings.driverName||'_____________________')} &nbsp;&nbsp; <strong>State:</strong> ${reqs.stateName} &nbsp;&nbsp; <strong>Printed:</strong> ${new Date().toLocaleDateString()}</p>
   <p><strong>Total Hours:</strong> ${totals.totalHours.toFixed(1)} / ${reqs.total} required &nbsp;&nbsp; <strong>Night Hours:</strong> ${totals.nightHours.toFixed(1)} / ${reqs.night} required</p>
   <h2>Session Log</h2>
@@ -3862,7 +3913,25 @@ function printLog(){
     <div class="sig-line">Driver Signature</div>
     <div class="sig-line">Parent/Guardian Signature</div>
     <div class="sig-line">Date</div>
-  </div>
+  </div>`;
+}
+
+const PRINT_CSS=`body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1{font-size:18px;margin-bottom:4px}h2{font-size:13px;margin:20px 0 8px;border-bottom:1px solid #ccc;padding-bottom:4px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th{background:#f1f5f9;text-align:left;padding:5px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.5px}td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:11px}.sig{margin-top:32px;display:flex;gap:40px}.sig-line{flex:1;border-top:1px solid #000;padding-top:4px;font-size:10px}`+
+  `.form-table th,.form-table td{border:1px solid #000;text-transform:none;letter-spacing:0}.form-table thead{display:table-header-group}.form-table tr{break-inside:avoid}.num{text-align:right}.form-sub{margin-top:0;color:#333}`+
+  `.ff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 20px;margin:16px 0}.ff-line{border-bottom:1px solid #000;min-height:16px;font-size:12px}.ff-label{font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:#333;padding-top:2px}`+
+  `.attest{line-height:1.5}.notary{margin-top:24px;border:1px solid #000;padding:12px}.seal{width:110px;height:70px;border:1px dashed #666;display:flex;align-items:center;justify-content:center;font-size:9px;color:#555}`+
+  `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}@media print{button{display:none}}`;
+
+function printLog(mode){
+  const form=mode==='form'?FORMS[settings.state]:null;
+  const w=window.open('','_blank');
+  if(!w){toast('Allow pop-ups to print, or use Export');return;}
+  const title=form?`${form.code} — ${esc(settings.driverName||'Driver')}`:`ReadyToRoll — ${esc(settings.driverName||'Driver')}`;
+  const body=form?form.render(form)+formNote(form):genericLogHTML();
+  w.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
+  <style>${PRINT_CSS}</style>
+  </head><body>
+  ${body}
   <script>window.print();<\/script></body></html>`);
   w.document.close();
 }
