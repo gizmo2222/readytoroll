@@ -1066,7 +1066,7 @@ function loadSettings(){
   }catch{return defaultSettings();}
 }
 function defaultSettings(){
-  return{driverName:'',state:'CA',customTotal:null,customNight:null,goalDate:'',accentHue:217,fontSize:'medium',onboardingDone:false,vibeTheme:'default',carEmoji:'🚗',carNickname:'',carHue:0,supervisors:[],syncCode:'',parentToken:'',parent:null};
+  return{driverName:'',state:'CA',customTotal:null,customNight:null,priorTotal:0,priorNight:0,goalDate:'',accentHue:217,fontSize:'medium',onboardingDone:false,vibeTheme:'default',carEmoji:'🚗',carNickname:'',carHue:0,supervisors:[],syncCode:'',parentToken:'',parent:null};
 }
 // Guarded write: returns false (and tells the user once, even if several saves fail together) when the browser refuses it
 var storageToastAt=0;
@@ -1294,7 +1294,8 @@ function sessionNightMin(s){
 
 // Pure: totals for any list of drives (own drives, or the parent view's copy)
 function nightSplit(s){const n=sessionNightMin(s);return{n,split:n>0&&n<(s.duration||0)};}
-function computeTotals(list,now=new Date()){
+// prior = hours logged before ReadyToRoll ({total,night}, from Settings): they count toward the goal, never toward per-drive stats
+function computeTotals(list,now=new Date(),prior=null){
   let totalMin=0,nightMin=0,inclementMin=0,distMi=0,maxSpeed=0,totalSpeed=0,speedCount=0;
   let rainDrives=0,snowDrives=0,earlyDrives=0,highwayDrives=0;
   const weeklyHours={},categoryMin={};
@@ -1316,8 +1317,10 @@ function computeTotals(list,now=new Date()){
     if(s.startTime){const key=localDateStr(weekStart(new Date(s.startTime)));weeklyHours[key]=(weeklyHours[key]||0)+(s.duration||0)/60;}
   }
   const bestWeekHours=Math.max(0,...Object.values(weeklyHours));
+  const pr=cleanPrior(prior);
   return{
-    totalHours:totalMin/60,nightHours:nightMin/60,inclementHours:inclementMin/60,
+    totalHours:totalMin/60+pr.total,nightHours:nightMin/60+pr.night,inclementHours:inclementMin/60,
+    driveHours:totalMin/60,priorHours:pr.total,priorNight:pr.night,
     categoryHours:Object.fromEntries(Object.entries(categoryMin).map(([k,v])=>[k,v/60])),
     sessions:list.length,distMi,
     maxSpeed,avgSpeed:speedCount>0?totalSpeed/speedCount:0,
@@ -1325,7 +1328,14 @@ function computeTotals(list,now=new Date()){
     bestWeekHours,streak:getStreak(list,now)
   };
 }
-function getTotals(){return computeTotals(sessions);}
+function getTotals(){return computeTotals(sessions,new Date(),priorOf(settings));}
+// Starting hours (B18): finite, 0-999, night never above total
+function cleanPrior(p){
+  const n=v=>{const x=Number(v);return Number.isFinite(x)&&x>0?Math.min(x,999):0;};
+  const total=n(p&&p.total);
+  return{total,night:Math.min(n(p&&p.night),total)};
+}
+function priorOf(st){return cleanPrior({total:st&&st.priorTotal,night:st&&st.priorNight});}
 
 function weekStart(d){const ws=new Date(d);ws.setDate(d.getDate()-d.getDay());ws.setHours(0,0,0,0);return ws;}
 function newestFirst(list){return [...list].sort((a,b)=>new Date(b.startTime)-new Date(a.startTime));}
@@ -1474,6 +1484,7 @@ function parentSummary() {
   return {
     driverName: settings.driverName || '',
     reqs: (({ total, night, inclement, note, stateName }) => ({ total, night, inclement, note, stateName }))(getReqs()),
+    prior: priorOf(settings),   // starting hours: two numbers, nothing about where or with whom
     sessions: sessions.map(s => ({
       id: s.id, startTime: s.startTime, duration: s.duration, isNight: !!s.isNight,
       nightMin: sessionNightMin(s), distance: s.distance || 0, tags: knownTags(s.tags),
@@ -1983,9 +1994,9 @@ function saveQuickDrive(){
 // ═══════════════════════════════════════════════════
 // PARENT READ-ONLY VIEW
 // ═══════════════════════════════════════════════════
-function computeEarnedMilestones(remoteSessions,reqs){
+function computeEarnedMilestones(remoteSessions,reqs,prior=null){
   // Pure function — does not touch localStorage; same totals (and streak) as the driver's own view
-  const totals=computeTotals(remoteSessions);
+  const totals=computeTotals(remoteSessions,new Date(),prior);
   const earned=new Set();
   for(const m of MILESTONES){if(m.check(totals,reqs))earned.add(m.id);}
   return{totals,earned};
@@ -2012,7 +2023,7 @@ async function initParentView(token){
     const rq=data.reqs&&typeof data.reqs==='object'&&data.reqs.total!=null?data.reqs:null;
     const reqs=rq?{total:hrs(rq.total,50),night:hrs(rq.night,10),inclement:hrs(rq.inclement,0),stateName:typeof rq.stateName==='string'?rq.stateName:''}
       :{total:50,night:10,stateName:''};
-    const {totals,earned}=computeEarnedMilestones(remoteSessions,reqs);
+    const {totals,earned}=computeEarnedMilestones(remoteSessions,reqs,cleanPrior(data.prior));
     const {totalPct,hoursLeft,nightLeft,allMet}=progressLeft(reqs,totals);
     const recent=newestFirst(remoteSessions).slice(0,5);
     contentEl.innerHTML=`
@@ -2041,7 +2052,7 @@ async function initParentView(token){
         <div class="stat-grid">
           <div class="stat-box"><div class="val">${totals.sessions}</div><div class="lbl">Drives</div></div>
           <div class="stat-box"><div class="val">${totals.distMi.toFixed(1)}</div><div class="lbl">Miles</div></div>
-          <div class="stat-box"><div class="val">${totals.sessions>0?fmtDur(totals.totalHours*60/totals.sessions):'—'}</div><div class="lbl">Avg Drive</div></div>
+          <div class="stat-box"><div class="val">${totals.sessions>0?fmtDur(totals.driveHours*60/totals.sessions):'—'}</div><div class="lbl">Avg Drive</div></div>
         </div>
       </div>
       <div class="section-title">Milestones Earned (${earned.size} / ${MILESTONES.length})</div>
@@ -2119,7 +2130,7 @@ function updateSkillsBadge(){
 // silent: record milestones that data from elsewhere (sync, import) just made earned, without toast or confetti
 function checkMilestones(opts){
   const silent=!!(opts&&opts.silent);
-  const {earned:now}=computeEarnedMilestones(sessions,getReqs());
+  const {earned:now}=computeEarnedMilestones(sessions,getReqs(),priorOf(settings));
   let prev;
   try{const v=JSON.parse(localStorage.getItem('rtr_milestones')||'[]');prev=new Set(Array.isArray(v)?v:[]);}catch(e){prev=new Set();}
   const earned=new Set(prev);   // achievements are sticky: never un-earn
@@ -2458,7 +2469,7 @@ function renderDashboard(){
       <div class="stat-grid">
         <div class="stat-box"><div class="val">${totals.sessions}</div><div class="lbl">Sessions</div></div>
         <div class="stat-box"><div class="val">${totals.distMi.toFixed(1)}</div><div class="lbl">Miles</div></div>
-        <div class="stat-box"><div class="val">${totals.sessions>0?fmtDur(totals.totalHours*60/totals.sessions):'—'}</div><div class="lbl">Avg</div></div>
+        <div class="stat-box"><div class="val">${totals.sessions>0?fmtDur(totals.driveHours*60/totals.sessions):'—'}</div><div class="lbl">Avg</div></div>
       </div>
       ${totals.maxSpeed>0?`<div style="display:flex;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
         <div class="stat-box" style="flex:1"><div class="val">${totals.maxSpeed.toFixed(0)}</div><div class="lbl">Top Speed</div></div>
@@ -3678,6 +3689,14 @@ function renderSettings(){
         <div class="form-group" style="flex:1"><label for="s-custom-night">Night Hours</label><input id="s-custom-night" type="number" min="0" max="999" value="${settings.customNight!=null?settings.customNight:''}" placeholder="State default" onchange="saveSettingsForm()"></div>
       </div>
     </div>
+    <div class="card" id="prior-card">
+      <div class="section-title" style="margin-top:0">📒 Hours logged before ReadyToRoll</div>
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">From a paper log or another app. They count toward your goal; printed logs list only drives saved here.</div>
+      <div style="display:flex;gap:10px">
+        <div class="form-group" style="flex:1"><label for="s-prior-total">Total Hours</label><input id="s-prior-total" type="number" min="0" max="999" step="0.1" inputmode="decimal" value="${settings.priorTotal||''}" placeholder="0" onchange="saveSettingsForm()"></div>
+        <div class="form-group" style="flex:1"><label for="s-prior-night">Of them at night</label><input id="s-prior-night" type="number" min="0" max="999" step="0.1" inputmode="decimal" value="${settings.priorNight||''}" placeholder="0" onchange="saveSettingsForm()"></div>
+      </div>
+    </div>
     <div class="card">
       <div class="section-title" style="margin-top:0">🎨 Appearance</div>
       <div class="form-group"><label>Vibe Theme</label><div class="theme-swatches">${themeSwatches}</div></div>
@@ -3755,11 +3774,20 @@ function saveSettingsForm(){
   const cn=document.getElementById('s-custom-night').value;
   settings.customTotal=ct!==''?+ct:null;
   settings.customNight=cn!==''?+cn:null;
+  const pt=document.getElementById('s-prior-total'),pn=document.getElementById('s-prior-night');
+  let priorChanged=false;
+  if(pt&&pn){
+    const p=cleanPrior({total:pt.value,night:pn.value});
+    priorChanged=p.total!==(settings.priorTotal||0)||p.night!==(settings.priorNight||0);
+    settings.priorTotal=p.total;settings.priorNight=p.night;
+    if(pn.value!==''&&+pn.value!==p.night)pn.value=p.night||'';   // night can't be more than the total
+  }
   settings.goalDate=document.getElementById('s-goal').value||'';
   const nick=document.getElementById('s-car-nick');
   if(nick)settings.carNickname=nick.value.trim();
   saveSettings();applyTheme();
   if(resplitForState())renderSessionViews();   // a new state can move when night starts (Ohio)
+  if(priorChanged){checkMilestones({silent:true});scheduleSyncPush();}   // the parent view counts starting hours too
   toast('Settings saved ✓');
 }
 
@@ -3875,6 +3903,7 @@ function cleanImportedSettings(src){
   if(typeof src.state==='string'&&Object.prototype.hasOwnProperty.call(STATE_REQS,src.state))out.state=src.state;
   if('customTotal' in src)out.customTotal=num(src.customTotal,0,999);
   if('customNight' in src)out.customNight=num(src.customNight,0,999);
+  if('priorTotal' in src||'priorNight' in src){const p=cleanPrior({total:src.priorTotal,night:src.priorNight});out.priorTotal=p.total;out.priorNight=p.night;}
   if('goalDate' in src){const g=src.goalDate;out.goalDate=typeof g==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(g)&&!isNaN(Date.parse(g+'T00:00:00'))?g:'';}
   if('accentHue' in src){const h=num(src.accentHue,0,360);if(h!=null)out.accentHue=h;}
   if('carHue' in src)out.carHue=num(src.carHue,0,359)||0;
@@ -4168,6 +4197,7 @@ function genericLogHTML(){
   return`<h1>ReadyToRoll — Supervised Driving Record</h1>
   <p><strong>Driver:</strong> ${esc(settings.driverName||'_____________________')} &nbsp;&nbsp; <strong>State:</strong> ${reqs.stateName} &nbsp;&nbsp; <strong>Printed:</strong> ${new Date().toLocaleDateString()}</p>
   <p><strong>Total Hours:</strong> ${totals.totalHours.toFixed(1)} / ${reqs.total} required &nbsp;&nbsp; <strong>Night Hours:</strong> ${totals.nightHours.toFixed(1)} / ${reqs.night} required</p>
+  ${totals.priorHours>0?`<p id="prior-line">Includes ${totals.priorHours.toFixed(1)} h (${totals.priorNight.toFixed(1)} at night) logged before ReadyToRoll, not listed below.</p>`:''}
   <h2>Session Log</h2>
   <table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th><th>Distance</th><th>Day/Night</th><th>Supervisor</th><th>Weather</th><th>Notes</th></tr></thead>
   <tbody>${rows}</tbody></table>
@@ -4189,7 +4219,7 @@ function certStats(){
   const sorted=sessions.filter(s=>s.startTime).slice().sort((a,b)=>new Date(a.startTime)-new Date(b.startTime));
   // Prefix totals only grow, so binary-search the drive that first met every requirement
   let lo=0,hi=sorted.length-1;
-  while(lo<hi){const mid=(lo+hi)>>1;if(progressLeft(reqs,computeTotals(sorted.slice(0,mid+1))).allMet)hi=mid;else lo=mid+1;}
+  while(lo<hi){const mid=(lo+hi)>>1;if(progressLeft(reqs,computeTotals(sorted.slice(0,mid+1),new Date(),priorOf(settings))).allMet)hi=mid;else lo=mid+1;}
   const metAt=sorted[lo]?sorted[lo].endTime||sorted[lo].startTime:null;
   return{driver:settings.driverName||'',stateName:reqs.stateName,reqs,
     totalHours:totals.totalHours,nightHours:totals.nightHours,inclementHours:totals.inclementHours,

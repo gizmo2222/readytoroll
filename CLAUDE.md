@@ -17,7 +17,8 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 
 ## Storage
 `localStorage` keys: `rtr_settings`, `rtr_sessions`, `rtr_skills`, `rtr_milestones`, `rtr_deleted`,
-`rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all)
+`rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all).
+`rtr_settings.priorTotal`/`priorNight` hold hours logged before the app (B18): per device like `customTotal`, not in the teen sync blob; `parentSummary` sends them as `prior:{total,night}` only.
 (tombstones `[{id,at}]`; older builds stored plain id strings). Old `dl_*` keys are migrated once at load.
 
 ## Build, run, test (Windows PowerShell 5.1)
@@ -39,7 +40,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (345 tests; under a minute; it starts its own server on port 4173).
+Run the suite (352 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -114,7 +115,7 @@ open the range you need.
 | App state | 914–954 | `dl_*` migration IIFE 917, `settings`/`sessions`/`skillsData`/`activeSession` 926–929, `gpsWatchId`/`wakeLock` 934, `syncStatus` 942, history filters 947–949 |
 | Persistence | 955–1045 | tombstones `addTombstones` 967, `loadTombstones` 975, `saveDeletedId` 981, `loadSettings` 991, `defaultSettings` 1005, `loadSessions`/`saveSessions` 1010–1015, `onSessionsChanged` 1024, `renderSessionViews` 1031, `loadSkillsData` 1037, `genId` 1043 |
 | Theme / accent / font | 1046–1121 | `accentHsl` 1048, WCAG maths `relLum`/`contrastRatio`/`readableHsl` 1053–1059, `applyThemeInks` 1064 (per-theme contrast inks), `applyTheme` 1090, `updateAvatar` 1102, `getTipOfDay` 1109, `handbookLinkHTML` 1115 |
-| Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189 (stores `nightOffsetMin`), `resplitForState` (B6, after it: re-splits sun drives at load, state change, sync merge, import), `sessionNightMin` 1199, `computeTotals` 1206 (category drives go to `categoryHours` only), `getTotals` 1233, `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
+| Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189 (stores `nightOffsetMin`), `resplitForState` (B6, after it: re-splits sun drives at load, state change, sync merge, import), `sessionNightMin` 1199, `computeTotals` 1206 (category drives go to `categoryHours` only), `getTotals` 1233 (adds prior hours), `cleanPrior`/`priorOf` (B18, after `computeTotals`: starting hours, capped 999, night ≤ total; `driveHours` excludes them), `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
 | GPS permission | 1251–1277 | `checkGpsPermission` 1253, `gpsWarnHTML` 1266 |
 | Cloud sync (E2E) | 1278–1686 | constants 1317 (`SYNC_KDF_ITER` 310000), `isLegacyCode` 1334 (old 8-char codes: dropped at load ~940, rejected in connect), `genSyncCode` 1335, `deriveSyncKeys` 1347, `seal`/`unseal` 1363–1369, `syncCall` 1375, `parentSummary` 1383 (allow-list!), `mergeSyncData` 1397, `createSyncCode` 1424, `connectSyncCode` 1439 (asks before merging local drives), `SYNC_MAX_BLOB` 1462, `applyRemote` 1476, `pushSync` 1485, `pullSync` 1486, `scheduleSyncPush` 1544 (4 s debounce), `disconnectSync` 1567, `syncCodeHTML` 1615, `emailSyncCode` 1661 (warns first) |
 | Supervisors (B5) | `// SUPERVISORS` banner, before Quick add | `settings.supervisors=[{id,name,license,updatedAt,removed?}]` (synced in the sealed blob, never in `parentSummary`), `liveSupervisors`/`supById`, `addSupervisor`/`updateSupervisor`/`removeSupervisor` (tombstone), `supervisorFor` (manual auto-add), `supFields`, `rememberSupervisor` (`settings.lastSupervisorId`), `cleanSupervisors`/`mergeSupervisors` (newer `updatedAt` wins; sync and import), `supChipsHTML` (quick add and drive idle `#drive-sup`), `supervisorCardInner` (`#sup-card` in settings), `fillManualSupPicker`/`pickManualSupervisor` |
@@ -127,7 +128,7 @@ open the range you need.
 | Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 |
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
-| Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161, accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
+| Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161 (also `#prior-card`: `#s-prior-total`/`#s-prior-night`), accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
 | Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL; per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, `'certificate'` the completion certificate, else the generic record); completion certificate (B14, before `PRINT_CSS`): `certStats` (null until `progressLeft().allMet`; totals only), `certificateHTML`, `CERT_CSS`, `shareOrSave` (share sheet, then download; also used by `shareSession`), `shareCertificate`, `certCardHTML` (`#cert-card` on home and dashboard; Settings `#print-cert-btn`) |
 | Weather and geocoding | 3418–3442 | `fetchJSON` 3421, `fetchWeather` 3426, `reverseGeocode` 3433 |
 | Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
@@ -154,6 +155,7 @@ open the range you need.
 | `tests/sync-import.spec.js` | 327 | Sync and import data-loss cases |
 | `tests/home-drive.spec.js` | 223 | GPS permission, swipe nav, storage fallbacks, inclement codes, skills badge, timers, compass, first-run panel |
 | `tests/skills.spec.js` | 225 | Skills view, statuses, tips, suggestions |
+| `tests/prior-hours.spec.js` | 86 | Starting hours (B18): totals and `driveHours`, settings clamp, milestones, import/export, parent view, printed record line, certificate |
 | `tests/supervisors.spec.js` | 216 | Saved supervisors: settings card, manual/quick-add/drive-idle pickers, two-device merge, import validation, parent and wire exclusion |
 | `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
