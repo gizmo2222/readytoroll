@@ -10,6 +10,7 @@
 // The server never sees a sync code, a key, or any drive data.
 //
 // Storage: rtr-sync-data/v2/{id}.blob (the data folder is denied to the web).
+// Rate-limit counters: rtr-sync-data/rl/ (private to this app, never the shared temp dir).
 //
 // Expiry: blobs (and revoked-link markers) not written for 12 months are deleted
 // by a sweep that runs at most once a day. A put refreshes the clock; a get does not.
@@ -39,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
 
 define('DATA_DIR', __DIR__ . '/rtr-sync-data/');
 define('BLOB_DIR', DATA_DIR . 'v2/');
+define('RL_DIR', DATA_DIR . 'rl/');         // rate-limit counters, inside the denied data folder
 define('MAX_BLOB_BYTES', 3 * 1024 * 1024); // 3 MB per blob (encryption adds ~35%)
 define('BLOB_TTL_DAYS', 365);               // blobs not written for this long are swept
 
@@ -53,6 +55,7 @@ define('HTACCESS', "Options -Indexes
 </IfModule>
 ");
 if (!is_dir(BLOB_DIR)) mkdir(BLOB_DIR, 0750, true);
+if (!is_dir(RL_DIR)) @mkdir(RL_DIR, 0700, true);
 if (@file_get_contents(DATA_DIR . '.htaccess') !== HTACCESS) @file_put_contents(DATA_DIR . '.htaccess', HTACCESS, LOCK_EX);
 
 function respond($data) { echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -67,10 +70,14 @@ function clientKey() {
 }
 function rateLimit($action, $max, $windowSec = 60, $global = false) {
     $who  = $global ? 'all' : md5(clientKey());
-    $file = sys_get_temp_dir() . '/rtr_rl_' . $who . '_' . $action;
+    $file = RL_DIR . $who . '_' . $action;
     $now  = time();
+    if (is_link($file)) @unlink($file);     // a planted link is removed, never followed (its target is untouched)
     $fh   = @fopen($file, 'c+');
-    if (!$fh) return;                       // no temp dir: do not lock everyone out
+    if (!$fh) return;                       // no counter folder: do not lock everyone out
+    // The file opened must be the plain file just checked, not a link swapped in between
+    $ls = @lstat($file); $fs = @fstat($fh);
+    if (!$ls || !$fs || is_link($file) || $ls['ino'] !== $fs['ino'] || $ls['dev'] !== $fs['dev']) { fclose($fh); return; }
     flock($fh, LOCK_EX);                    // read, count and write as one step
     $raw  = json_decode((string)stream_get_contents($fh), true);
     $ok   = is_array($raw) && is_int($raw['count'] ?? null) && is_int($raw['start'] ?? null)

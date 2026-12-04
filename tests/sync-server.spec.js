@@ -14,7 +14,7 @@ const ID1 = 'a'.repeat(32);
 const ID2 = 'b1'.repeat(32);
 const sealed = (ct = 'AAAA') => JSON.stringify({ v: 2, iv: 'iviviv', ct });
 
-let tmp, rlDir, dataDir, blobDir, proc, base, port;
+let tmp, sysTmp, rlDir, dataDir, blobDir, proc, base, port;
 
 async function call(body, { origin, raw, method = 'POST' } = {}) {
   const headers = { 'Content-Type': 'application/json' };
@@ -28,7 +28,7 @@ async function call(body, { origin, raw, method = 'POST' } = {}) {
   return { status: r.status, json, text, headers: r.headers };
 }
 const put = (id, blob, extra) => call({ action: 'put', id, blob }, extra);
-const resetRl = () => { for (const f of fs.readdirSync(rlDir)) fs.rmSync(path.join(rlDir, f), { force: true }); };
+const resetRl = () => { if (fs.existsSync(rlDir)) for (const f of fs.readdirSync(rlDir)) fs.rmSync(path.join(rlDir, f), { force: true }); };
 const blobFiles = () => (fs.existsSync(blobDir) ? fs.readdirSync(blobDir) : []);
 
 test.beforeAll(async ({}, testInfo) => {
@@ -36,16 +36,17 @@ test.beforeAll(async ({}, testInfo) => {
   port = PORT_BASE + testInfo.parallelIndex;
   base = `http://127.0.0.1:${port}`;
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rtr-sync-'));
-  rlDir = path.join(tmp, 'rl');                 // PHP's sys_get_temp_dir(): rate-limit files stay isolated
-  fs.mkdirSync(rlDir);
+  sysTmp = path.join(tmp, 'systmp');             // PHP's sys_get_temp_dir(): rate-limit files must not land here
+  fs.mkdirSync(sysTmp);
   const docroot = path.join(tmp, 'www');
   fs.mkdirSync(docroot);
   fs.copyFileSync(path.join(appRoot, 'rtr-sync.php'), path.join(docroot, 'rtr-sync.php'));
   dataDir = path.join(docroot, 'rtr-sync-data');
   blobDir = path.join(dataDir, 'v2');
+  rlDir = path.join(dataDir, 'rl');              // rate-limit counters (created by the first request)
   fs.mkdirSync(dataDir);                         // v2/ is left out so the first request creates it
   proc = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', docroot], {
-    stdio: 'ignore', env: { ...process.env, TMP: rlDir, TEMP: rlDir, TMPDIR: rlDir },
+    stdio: 'ignore', env: { ...process.env, TMP: sysTmp, TEMP: sysTmp, TMPDIR: sysTmp },
   });
   let up = false;
   for (let i = 0; i < 100 && !up; i++) {
@@ -251,7 +252,7 @@ test('rate limit: 61st get in a window is 429, counters are per action, an old w
 
   // age the window by rewriting its start time: the next call starts a fresh window
   const ip = crypto.createHash('md5').update('127.0.0.1').digest('hex');
-  const file = path.join(rlDir, `rtr_rl_${ip}_get`);
+  const file = path.join(rlDir, `${ip}_get`);
   expect(fs.existsSync(file)).toBe(true);
   fs.writeFileSync(file, JSON.stringify({ count: 500, start: Math.floor(Date.now() / 1000) - 120 }));
   expect((await call({ action: 'get', id: ID2 })).status).toBe(404);
@@ -271,7 +272,7 @@ test('rate limit: only new blobs count toward the 10-per-5-minutes create limit'
 test('rate limit: a corrupt or future-dated counter file starts a fresh window instead of failing open or locking out', async () => {
   resetRl();
   const ip = crypto.createHash('md5').update('127.0.0.1').digest('hex');
-  const file = path.join(rlDir, `rtr_rl_${ip}_get`);
+  const file = path.join(rlDir, `${ip}_get`);
   fs.writeFileSync(file, JSON.stringify({ count: 1e6, start: Math.floor(Date.now() / 1000) + 86400 }));
   expect((await call({ action: 'get', id: ID2 })).status).toBe(404);
   expect(JSON.parse(fs.readFileSync(file, 'utf8')).count).toBe(1);
@@ -281,10 +282,34 @@ test('rate limit: a corrupt or future-dated counter file starts a fresh window i
   resetRl();
 });
 
+test('rate-limit counters live in the private rtr-sync-data/rl folder, never the shared temp dir', async () => {
+  resetRl();
+  await call({ action: 'get', id: ID2 });
+  const ip = crypto.createHash('md5').update('127.0.0.1').digest('hex');
+  expect(fs.readdirSync(rlDir)).toEqual([`${ip}_get`]);
+  expect(JSON.parse(fs.readFileSync(path.join(rlDir, `${ip}_get`), 'utf8')).count).toBe(1);
+  expect(fs.readdirSync(sysTmp).filter(f => f.includes('rtr_rl'))).toEqual([]);
+  resetRl();
+});
+
+test('rate limit: a symlinked counter file is replaced, never followed, and its target is left alone', async () => {
+  resetRl();
+  const ip = crypto.createHash('md5').update('127.0.0.1').digest('hex');
+  const file = path.join(rlDir, `${ip}_get`);
+  const target = path.join(tmp, 'victim.txt');
+  fs.writeFileSync(target, 'keep me');
+  try { fs.symlinkSync(target, file, 'file'); } catch (e) { test.skip(true, 'cannot create symlinks here: ' + e.code); }
+  expect((await call({ action: 'get', id: ID2 })).status).toBe(404);
+  expect(fs.readFileSync(target, 'utf8')).toBe('keep me');
+  expect(fs.lstatSync(file).isSymbolicLink()).toBe(false);
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).count).toBe(1);
+  resetRl();
+});
+
 test('rate limit: new blobs also have a server-wide hourly cap', async () => {
   resetRl();
   const now = Math.floor(Date.now() / 1000);
-  fs.writeFileSync(path.join(rlDir, 'rtr_rl_all_create'), JSON.stringify({ count: 500, start: now }));
+  fs.writeFileSync(path.join(rlDir, 'all_create'), JSON.stringify({ count: 500, start: now }));
   expect((await put('e'.repeat(32), sealed())).status).toBe(429);
   expect(blobFiles()).not.toContain('e'.repeat(32) + '.blob');
   resetRl();
@@ -307,7 +332,7 @@ test('stored files hold exactly the blob and nothing else (no id, code, headers 
   expect(blobFiles()).toEqual([ID2 + '.blob']);
   expect(fs.readFileSync(path.join(blobDir, ID2 + '.blob'), 'utf8')).toBe(blob);
   expect(fs.readdirSync(dataDir).filter(f => f !== 'secret.blob' && !f.endsWith('.json') && !f.endsWith('.parent')).sort())
-    .toEqual(['.htaccess', '.last-sweep', 'v2']);
+    .toEqual(['.htaccess', '.last-sweep', 'rl', 'v2']);
   await call({ action: 'delete', id: ID2 });
 });
 

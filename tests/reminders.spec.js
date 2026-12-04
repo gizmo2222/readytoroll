@@ -27,7 +27,7 @@ test('the reminders card writes a weekly calendar file for the chosen days', asy
   expect(text).toContain('DTSTART:20261008T183000\r\n');   // the first Thursday after now, floating local time
   expect(text).toContain('DURATION:PT45M');
   expect(text).toMatch(/BEGIN:VALARM\r\nACTION:DISPLAY\r\n.*\r\nTRIGGER:-PT15M\r\nEND:VALARM/);
-  expect(text).toMatch(/DTSTAMP:20261005T120000Z/);
+  expect(text).toMatch(/DTSTAMP:20261005T1200\d\dZ/);   // the fake clock keeps ticking, so allow the seconds to move
 });
 
 test('a slot later today starts today; no day picked asks for one', async ({ page }) => {

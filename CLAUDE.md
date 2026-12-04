@@ -39,7 +39,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (341 tests; under a minute; it starts its own server on port 4173).
+Run the suite (343 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -138,7 +138,7 @@ open the range you need.
 ### Other files
 | File | Lines | What |
 |---|---|---|
-| `rtr-sync.php` | 179 | CORS 20–38, `MAX_BLOB_BYTES` 42 (3 MB), `BLOB_TTL_DAYS` 43 (365), `HTACCESS` 47, `respond`/`err` 58–59, `clientKey` 63, `rateLimit` 68 (locked, with server-wide caps), `blobPath` 97, `isParentId`/`revokedPath` 105–106, `sweepExpired` 109 (once a day via `.last-sweep`, deletes `*.blob`/`*.revoked` older than the TTL by mtime; run before the switch for get/put/delete), actions `get` 132, `put` 148 (410 on a revoked parent id), `delete` 168 (leaves a `.revoked` marker); legacy v1 actions are gone (Unknown action). Data in `rtr-sync-data/` (git-ignored, `.htaccess`-denied) |
+| `rtr-sync.php` | 186 | CORS 20–38, `RL_DIR` 43, `MAX_BLOB_BYTES` 44 (3 MB), `BLOB_TTL_DAYS` 45 (365), `HTACCESS` 49, `respond`/`err` 61–62, `clientKey` 66, `rateLimit` 71 (locked, with server-wide caps; counters in `rtr-sync-data/rl/`, never the shared temp dir; a symlinked counter is removed, not followed), `blobPath` 104, `isParentId`/`revokedPath` 112–113, `sweepExpired` 116 (once a day via `.last-sweep`, deletes `*.blob`/`*.revoked` older than the TTL by mtime; run before the switch for get/put/delete), actions `get` 139, `put` 155 (410 on a revoked parent id), `delete` 175 (leaves a `.revoked` marker); legacy v1 actions are gone (Unknown action). Data in `rtr-sync-data/` (git-ignored, `.htaccess`-denied) |
 | `rtr-service-worker.js` | 115 | `CACHE` 9 (`rtr-v6`), `STATIC` 10, `isCacheFirst` 20, install 26, activate 37, fetch 46, sync 95, push 104 |
 | `rtr-manifest.json` | 24 | PWA manifest; `#drive` shortcut; icons `rtr-icon-192.svg`, `rtr-icon-512.svg` |
 | `package.json` | | Dev-only harness: `@playwright/test`, `engines.node >=20`, scripts `test`, `test:quiet`, `serve` |
@@ -164,7 +164,7 @@ open the range you need.
 | `tests/forms.spec.js` | 170 | State-form print: OH, CA, TX (2-hour daily cap), MN, IN, FL (12-month log) layouts, H/M day-night split, totals, category drives left out, fallback to the generic record, Settings button |
 | `tests/sync-lifecycle.spec.js` | 357 | Create/connect sync, old-code rejection and drop at load, connect confirm, parent link and revoke, copy/email code |
 | `tests/service-worker.spec.js` | 197 | `rtr-service-worker.js` in a Node `vm` (install, activate, fetch strategies) plus registration |
-| `tests/sync-server.spec.js` | 371 | Real `rtr-sync.php` under `php -S`: actions, caps, CORS, rate limits, revoked marker, legacy actions 400, 12-month expiry sweep |
+| `tests/sync-server.spec.js` | 396 | Real `rtr-sync.php` under `php -S`: actions, caps, CORS, rate limits (private `rl/` folder; the symlink test skips without symlink rights, as on Windows by default), revoked marker, legacy actions 400, 12-month expiry sweep |
 | `tests/screens.shots.js`, `playwright.shots.config.js` | 150 | UI review screenshots and audits (not part of the suite; see Build, run, test) |
 | `tests/coverage-report.js`, `tests/mutate.js`, `tests/mutants/` | | Coverage report and mutation runner (see Build, run, test). `RTR_SERVE_ROOT` / `RTR_TEST_PORT` point a run at a copy; `helpers.appRoot` is that folder |
 | `tests/serve.js`, `playwright.config.js` | | Static server on 4173; Chromium, service workers blocked |
