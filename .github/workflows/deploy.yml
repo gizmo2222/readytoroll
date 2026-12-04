@@ -26,8 +26,12 @@ jobs:
           PATCH=$((PATCH + 1))
           NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
           echo $NEW_VERSION > version.txt
-          sed -i "s/const APP_VERSION = '[^']*'/const APP_VERSION = '${NEW_VERSION}'/" readytoroll.html
+          sed -i "s/<meta name=\"rtr-version\" content=\"[^\"]*\"/<meta name=\"rtr-version\" content=\"${NEW_VERSION}\"/" readytoroll.html
           echo "VERSION=${NEW_VERSION}" >> $GITHUB_ENV
+
+      # script-src holds a hash of the inline script, not 'unsafe-inline' (B21): a stale hash ships an app that never runs
+      - name: Check the CSP script hash
+        run: node tools/csp-hash.js readytoroll.html --check
 
       - name: Commit version bump
         run: |

@@ -275,7 +275,7 @@ test('CSV export quotes fields and defuses spreadsheet formulas', async ({ page 
 function stubPrintWindow(page) {
   return page.evaluate(() => {
     window.__printed = [];
-    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} } });
+    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} }, focus() {}, print() { window.__printCalls = (window.__printCalls || 0) + 1; } });
   });
 }
 
@@ -333,7 +333,8 @@ test('print log with zero drives still prints headers, zero totals and an empty 
   expect(html).toMatch(/Total Hours:<\/strong> 0\.0 \//);
   expect(html).toContain('<tbody></tbody>');
   expect(html).toContain('Driver Signature');
-  expect(html).toContain('<script>window.print();</script>');
+  expect(html).not.toContain('<script');   // the opener prints; the page itself runs no script (B21)
+  expect(await page.evaluate(() => window.__printCalls)).toBe(1);
 });
 
 test('print log with pop-ups blocked shows a toast instead of failing', async ({ page }) => {

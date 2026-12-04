@@ -15,7 +15,7 @@ const SECRETS = ['Evergreen', 'Marge', 'D1234567', 'left from home', '34.1', '-1
 function stubPrintWindow(page) {
   return page.evaluate(() => {
     window.__printed = [];
-    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} } });
+    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} }, focus() {}, print() { window.__printCalls = (window.__printCalls || 0) + 1; } });
   });
 }
 

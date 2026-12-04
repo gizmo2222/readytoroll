@@ -5,7 +5,7 @@ const { test, expect, openApp, sess } = require('./helpers');
 function stubPrintWindow(page) {
   return page.evaluate(() => {
     window.__printed = [];
-    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} } });
+    window.open = () => ({ document: { write: h => window.__printed.push(h), close() {} }, focus() {}, print() { window.__printCalls = (window.__printCalls || 0) + 1; } });
   });
 }
 async function printForm(page) {
@@ -140,7 +140,8 @@ test('form with zero drives still prints the affidavit, an empty log and zero to
   expect(html).toContain('<tbody></tbody>');
   expect(html).toContain('0 h 0 m');
   expect(html).toContain('Signature of Notary Public');
-  expect(html).toContain('<script>window.print();</script>');
+  expect(html).not.toContain('<script');   // the opener prints; the page itself runs no script (B21)
+  expect(await page.evaluate(() => window.__printCalls)).toBe(1);
 });
 
 test('a state without a form falls back to the generic record', async ({ page }) => {

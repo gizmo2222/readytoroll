@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { rehash } = require('../tools/csp-hash');
 
 const repo = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
@@ -32,7 +33,9 @@ function prepare(mutant) {
   const src = fs.readFileSync(file, 'utf8');
   const n = src.split(mutant.find).length - 1;
   if (n !== 1) return `find text occurs ${n} times (must be exactly once)`;
-  fs.writeFileSync(file, src.replace(mutant.find, () => mutant.replace));
+  const out = src.replace(mutant.find, () => mutant.replace);
+  // A mutated inline script needs its CSP hash recomputed, or the browser runs nothing and every mutant 'dies'
+  fs.writeFileSync(file, /\.html$/.test(file) ? rehash(out) : out);
   return null;
 }
 
