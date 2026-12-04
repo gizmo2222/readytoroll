@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jSLX48e2BHo0YRBA+1HiIBhQbG3fbWMxZdPVHyTBRIQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fiqHWqJro8EWj2KS7Mfp0YSOLif+eVKvx/NQjKWkl1M=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -721,8 +721,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
       </div>
       <div id="qa-custom-row" style="display:none;margin-bottom:14px">
         <div style="display:flex;gap:10px">
-          <input type="number" id="qa-h" aria-label="Custom duration hours" min="0" max="23" placeholder="Hrs" class="field-inline" style="flex:1">
-          <input type="number" id="qa-m" aria-label="Custom duration minutes" min="0" max="59" placeholder="Min" class="field-inline" style="flex:1">
+          <input type="number" id="qa-h" aria-label="Custom duration hours" min="0" max="23" placeholder="Hrs" class="field-inline" style="flex:1" data-input="qaAutoDN">
+          <input type="number" id="qa-m" aria-label="Custom duration minutes" min="0" max="59" placeholder="Min" class="field-inline" style="flex:1" data-input="qaAutoDN">
         </div>
       </div>
       <div class="form-group" style="margin-bottom:6px"><label>Time of Day</label></div>
@@ -1941,7 +1941,6 @@ function pickDriveSupervisor(el){rememberSupervisor(markSupChip(el));syncPreSupI
 // ═══════════════════════════════════════════════════
 function openQuickModal(){
   qaSelectedMin=60;
-  const sunDown=sunAltitude(Date.now(),...driveLatLng(null))<SUN_DOWN_DEG;
   // Reset chips
   document.querySelectorAll('#qa-dur-chips .qa-chip').forEach(c=>{
     c.classList.toggle('active',parseInt(c.dataset.min||0)===60);
@@ -1949,8 +1948,8 @@ function openQuickModal(){
   document.getElementById('qa-custom-row').style.display='none';
   document.getElementById('qa-h').value='';
   document.getElementById('qa-m').value='';
-  selectQaDN(sunDown?'night':'day');
   qaDNTouched=false;   // the sun decides unless the teen taps Day or Night
+  qaAutoDN();
   setCategoryChips('qa-tag-chips','qa-chip',[]);
   document.querySelectorAll('#qa-tag-chips .qa-chip').forEach(c=>{c.classList.remove('active');c.setAttribute('aria-checked','false');});
   const hasSup=liveSupervisors().length>0;
@@ -1972,14 +1971,29 @@ function selectQaDur(el){
   const customRow=document.getElementById('qa-custom-row');
   customRow.style.display=min===0?'block':'none';
   qaSelectedMin=min;
+  qaAutoDN();
 }
 
 let qaSupId='';
 function selectQaSup(el){qaSupId=markSupChip(el);}
 
 let qaDNTouched=false;
-function selectQaDN(val){
-  qaIsNight=val==='night';qaDNTouched=true;
+function selectQaDN(val){qaDNTouched=true;showQaDN(val==='night');}
+// Until the teen taps Day or Night, preselect what saving will store: the sun split over the backdated
+// interval (now minus the chosen duration up to now), so a 2 h drive that ended just after sunset shows Day.
+function qaDurMin(){
+  if(qaSelectedMin)return qaSelectedMin;
+  const h=Math.floor(Number(document.getElementById('qa-h').value||0)),m=Math.floor(Number(document.getElementById('qa-m').value||0));
+  return h>=0&&m>=0&&m<60?Math.min(h*60+m,24*60):0;
+}
+function qaAutoDN(){
+  if(qaDNTouched)return;
+  const now=Date.now(),dur=qaDurMin();
+  if(dur<=0){showQaDN(sunAltitude(now,...driveLatLng(null))<SUN_DOWN_DEG);return;}
+  showQaDN(applyNightSplit({startTime:new Date(now-dur*60000).toISOString(),duration:dur},'auto').isNight);
+}
+function showQaDN(night){
+  qaIsNight=night;
   const dayBtn=document.getElementById('qa-day');
   const nightBtn=document.getElementById('qa-night');
   dayBtn.className='qa-dn-btn'+(qaIsNight?'':' sel-day');
@@ -4702,7 +4716,7 @@ const ACTIONS={
   toggleChip:el=>toggleChip(el),
   obNext:el=>obNext(+el.dataset.arg), obFinish:()=>obFinish(),
   closeQuickModal:()=>closeQuickModal(), saveQuickDrive:()=>saveQuickDrive(),
-  selectQaDur:el=>selectQaDur(el), selectQaDN:el=>selectQaDN(el.dataset.arg),
+  selectQaDur:el=>selectQaDur(el), selectQaDN:el=>selectQaDN(el.dataset.arg), qaAutoDN:()=>qaAutoDN(),
   // rendered views. Zero-argument functions are wrapped so they never receive the element.
   // sync (settings)
   upperCase:el=>{el.value=el.value.toUpperCase();},
