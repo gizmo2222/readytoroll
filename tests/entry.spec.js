@@ -242,3 +242,29 @@ test('home pace with no recent drives, a crawl, nothing owed, no drives or no re
   await page.evaluate(() => { sessions = [{ id: 'ar', startTime: new Date().toISOString(), duration: 60 }]; settings.state = 'AR'; });
   expect(await paceText(page)).toBeNull();
 });
+
+test('quick add preselects Day or Night from the sun over the backdated interval (B22)', async ({ page }) => {
+  // 17:20 PST on 2026-11-06: the sun set around 17:00 at the CA centre, so the sun is down now
+  await openApp(page, { clock: new Date('2026-11-07T01:20:00.000Z') });
+  const dn = () => page.locator('#qa-night').getAttribute('aria-pressed');
+  await page.evaluate(() => openQuickModal());
+  expect(await dn()).toBe('false');        // 1 hr default: 16:20-17:20 is mostly daylight
+  await page.locator('#qa-dur-chips .qa-chip[data-min="10"]').click();
+  expect(await dn()).toBe('true');         // 17:10-17:20 is after sunset
+  await page.locator('#qa-dur-chips .qa-chip[data-min="180"]').click();
+  expect(await dn()).toBe('false');
+  await page.locator('#qa-custom-chip').click();
+  await page.locator('#qa-m').fill('15');
+  expect(await dn()).toBe('true');
+  // what is shown is what saving stores
+  const s = await page.evaluate(() => { saveQuickDrive(); return sessions[sessions.length - 1]; });
+  expect(s.duration).toBe(15);
+  expect(s.isNight).toBe(true);
+  // once the teen taps Day or Night, a duration change keeps their choice
+  await page.evaluate(() => openQuickModal());
+  await page.locator('#qa-night').click();
+  await page.locator('#qa-dur-chips .qa-chip[data-min="180"]').click();
+  expect(await dn()).toBe('true');
+  const t = await page.evaluate(() => { saveQuickDrive(); return sessions[sessions.length - 1]; });
+  expect(t.nightMin).toBe(180);
+});
