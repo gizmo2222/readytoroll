@@ -37,9 +37,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B11 | Road-type and instructor tags (highway, city, rural, parking; professional lesson) in `TAG_LABELS` and the entry forms | R8 | S | 2 | done |
 | B12 | Reminders without a server: an `.ics` download of weekly drive slots, plus an in-app nudge on open that backs off after a few ignored | R9 | S | 2 | done |
 | B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | done |
-| B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | todo |
-| B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | todo |
-| B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | todo |
+| B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | done 2026-12-04 |
+| B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | done 2026-12-04 |
+| B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | done 2026-12-04 |
 | B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | todo |
 | B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | todo |
 | B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | todo |
@@ -133,6 +133,19 @@ supervisor or notes, so there is nothing to trim (research section 5 row 11 assu
 that (drawn text, and a long route adds no paths); a comment asks for a start/end trim and home radius if a route is ever drawn.
 **Batch 2026-12-04 (B11-B13).** 334 tests pass on master. Deploy runs for the B11 and B12 merges went green (`gh run list`, 47338599920 and
 47339744178); the B13 run 47340140402 was queued when the ledger was written.
+**B14 (2026-12-04; commit 4db86f0, merge 00a417c).** `certStats`/`certificateHTML` build a landscape certificate (totals only: hours, night,
+bad weather, drives, miles, skills, the met-on date) shown only once `progressLeft().allMet`; `#cert-card` on home and the dashboard, Settings
+`#print-cert-btn`, `printLog('certificate')`. `shareOrSave` (share sheet, then download) now also backs `shareSession`. Tests in `tests/certificate.spec.js`.
+
+**B15 (2026-12-04; commit c825512, merge 19f1ddc).** `rateLimit()` keeps counters in `rtr-sync-data/rl/` (0700, under the denied folder) instead
+of `sys_get_temp_dir()`; a planted symlink is removed (its target untouched) and the opened file must match `lstat`; it still fails open if no file
+opens. The symlink test skips on Windows without symlink rights; old `/tmp/rtr_rl_*` files on the host are harmless. Also fixed a B12 test flake (DTSTAMP seconds).
+
+**B16 (2026-12-04; commit 64b9154, merge 14db3ff).** `deploy.yml` pins `actions/checkout@fbc6f39…` (# v5.1.0); `.github/known_hosts` kept.
+`sshpass` and every deploy secret are unchanged: SSH key auth waits until Nick adds a key secret. `tests/workflow.spec.js` fails on any
+unpinned `uses:` or a dropped host-key check.
+**Batch 2026-12-04 (B14-B16).** 344 tests pass on master (1 skipped: the symlink case). Deploy runs for the B14 and B15 merges went green
+(`gh run list`, 47341025351 and 47342838927); the B16 run 47343469917 was in progress when the ledger was written.
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
