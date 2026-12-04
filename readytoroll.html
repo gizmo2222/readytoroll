@@ -465,8 +465,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
 <body>
 <div id="header">
   <h1>Ready<span>ToRoll</span></h1>
-  <button id="live-badge" onclick="navigate('drive')" aria-label="Recording in progress — tap to view drive">● REC</button>
-  <button id="avatar" onclick="openHelp()" aria-label="Help"></button>
+  <button id="live-badge" data-click="navigate" data-arg="drive" aria-label="Recording in progress — tap to view drive">● REC</button>
+  <button id="avatar" data-click="openHelp" aria-label="Help"></button>
 </div>
 
 <div id="main">
@@ -500,15 +500,15 @@ body{display:flex;flex-direction:column;overflow:hidden}
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="modal-header">
       <h3 id="modal-title">Session Detail</h3>
-      <button class="close-btn" onclick="closeModal()" aria-label="Close">✕</button>
+      <button class="close-btn" data-click="closeModal" aria-label="Close">✕</button>
     </div>
     <div id="detail-map"></div>
-    <button class="replay-btn" id="replay-btn" onclick="startReplay()" style="display:none">▶ Replay Route</button>
+    <button class="replay-btn" id="replay-btn" data-click="startReplay" style="display:none">▶ Replay Route</button>
     <div class="modal-body" id="modal-body"></div>
     <div class="modal-actions">
       <button class="btn-del" id="modal-del-btn">Delete</button>
       <button class="btn-outline" id="modal-edit-btn" style="flex:1">Edit</button>
-      <button class="btn-outline" onclick="shareSession()" style="flex:1">📤 Share</button>
+      <button class="btn-outline" data-click="shareSession" style="flex:1">📤 Share</button>
       <button class="btn-save-notes" id="modal-save-btn">Save</button>
     </div>
   </div>
@@ -520,7 +520,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="modal-header">
       <h3>ReadyToRoll Help</h3>
-      <button class="close-btn" onclick="closeHelp()" aria-label="Close">✕</button>
+      <button class="close-btn" data-click="closeHelp" aria-label="Close">✕</button>
     </div>
     <div class="modal-body" style="padding-bottom:32px">
 
@@ -608,7 +608,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="modal-header">
       <h3 id="manual-modal-title">Add Drive Manually</h3>
-      <button class="close-btn" onclick="closeManualModal()" aria-label="Close">✕</button>
+      <button class="close-btn" data-click="closeManualModal" aria-label="Close">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-group"><label for="m-date">Date</label><input type="date" id="m-date" style="color-scheme:light dark"></div>
@@ -628,29 +628,29 @@ body{display:flex;flex-direction:column;overflow:hidden}
         </select>
       </div>
       <div class="form-group" id="m-sup-pick-group" style="display:none"><label for="m-sup-pick">Supervisor</label>
-        <select id="m-sup-pick" class="field-inline" style="width:100%" onchange="pickManualSupervisor(this.value)"></select>
+        <select id="m-sup-pick" class="field-inline" style="width:100%" data-change="pickManualSupervisor"></select>
       </div>
       <div class="form-group"><label for="m-supervisor">Supervisor Name</label><input type="text" id="m-supervisor" placeholder="e.g. Jane Smith"></div>
       <div class="form-group"><label for="m-license">Supervisor License #</label><input type="text" id="m-license" placeholder="Optional"></div>
       <div class="form-group"><label for="m-location">Location (optional)</label><input type="text" id="m-location" placeholder="e.g. Springfield, IL"></div>
       <div class="form-group"><label>Quick Tags</label>
         <div class="tag-chips" id="m-tags">
-          <span class="tag-chip" data-tag="highway" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🛣️ Highway</span>
-          <span class="tag-chip" data-tag="city" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🏙️ City</span>
-          <span class="tag-chip" data-tag="rural" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌳 Rural</span>
-          <span class="tag-chip" data-tag="parking" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🅿️ Parking</span>
-          <span class="tag-chip" data-tag="lesson" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🎓 Pro lesson</span>
-          <span class="tag-chip" data-tag="rain" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌧️ Rain</span>
-          <span class="tag-chip" data-tag="snow" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">❄️ Snow</span>
-          <span class="tag-chip" data-tag="confident" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">💪 Confident</span>
-          <span class="tag-chip" data-tag="challenging" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">😰 Tough</span>
+          <span class="tag-chip" data-tag="highway" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🛣️ Highway</span>
+          <span class="tag-chip" data-tag="city" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🏙️ City</span>
+          <span class="tag-chip" data-tag="rural" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🌳 Rural</span>
+          <span class="tag-chip" data-tag="parking" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🅿️ Parking</span>
+          <span class="tag-chip" data-tag="lesson" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🎓 Pro lesson</span>
+          <span class="tag-chip" data-tag="rain" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>🌧️ Rain</span>
+          <span class="tag-chip" data-tag="snow" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>❄️ Snow</span>
+          <span class="tag-chip" data-tag="confident" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>💪 Confident</span>
+          <span class="tag-chip" data-tag="challenging" role="checkbox" aria-checked="false" tabindex="0" data-click="toggleChip" data-keyclick>😰 Tough</span>
         </div>
       </div>
       <div class="form-group"><label for="m-notes">Notes (optional)</label><textarea id="m-notes" rows="2" placeholder="Add notes…"></textarea></div>
     </div>
     <div class="modal-actions">
-      <button class="btn-outline" style="flex:0 0 auto;padding:11px 16px" onclick="closeManualModal()">Cancel</button>
-      <button class="btn-save-notes" style="flex:1" onclick="saveManualDrive()">Save Drive</button>
+      <button class="btn-outline" style="flex:0 0 auto;padding:11px 16px" data-click="closeManualModal">Cancel</button>
+      <button class="btn-save-notes" style="flex:1" data-click="saveManualDrive">Save Drive</button>
     </div>
   </div>
 </div>
@@ -663,21 +663,21 @@ body{display:flex;flex-direction:column;overflow:hidden}
       <div class="onboard-title">Welcome to ReadyToRoll</div>
       <div class="onboard-sub">Track every supervised drive toward your license. What's the driver's name?</div>
       <div class="form-group"><input type="text" id="ob-name" aria-label="Driver's first name" placeholder="Driver's first name" style="text-align:center;font-size:1.1rem;font-weight:700"></div>
-      <button class="btn-save" onclick="obNext(1)">Continue →</button>
+      <button class="btn-save" data-click="obNext" data-arg="1">Continue →</button>
     </div>
     <div class="onboard-step" id="ob-2">
       <div class="onboard-icon">📍</div>
       <div class="onboard-title">Which state?</div>
       <div class="onboard-sub">We'll set the right hour requirements automatically.</div>
       <div class="form-group"><select id="ob-state" aria-label="State" style="font-size:1rem;text-align:center"></select></div>
-      <button class="btn-save" onclick="obNext(2)">Continue →</button>
+      <button class="btn-save" data-click="obNext" data-arg="2">Continue →</button>
     </div>
     <div class="onboard-step" id="ob-3">
       <div class="onboard-icon">🎯</div>
       <div class="onboard-title">Set a goal date</div>
       <div class="onboard-sub">Optional — we'll tell you how many hours per week to stay on track.</div>
       <div class="form-group"><input type="date" id="ob-goal" aria-label="Goal date (optional)" style="color-scheme:light dark;font-size:1rem;text-align:center"></div>
-      <button class="btn-save" onclick="obFinish()">Get Started 🚀</button>
+      <button class="btn-save" data-click="obFinish">Get Started 🚀</button>
     </div>
     <div class="onboard-dots">
       <div class="onboard-dot active" id="ob-dot-0"></div>
@@ -702,21 +702,21 @@ body{display:flex;flex-direction:column;overflow:hidden}
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="modal-header">
       <h3>⚡ Quick Add Drive</h3>
-      <button class="close-btn" onclick="closeQuickModal()" aria-label="Close">✕</button>
+      <button class="close-btn" data-click="closeQuickModal" aria-label="Close">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-group" style="margin-bottom:6px"><label>Duration</label></div>
       <div class="qa-chips" id="qa-dur-chips">
-        <div class="qa-chip" role="button" tabindex="0" data-min="10" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">10 min</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="15" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">15 min</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="20" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">20 min</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="30" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">30 min</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="45" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">45 min</div>
-        <div class="qa-chip active" role="button" tabindex="0" data-min="60" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">1 hr</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="90" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">1.5 hr</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="120" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">2 hr</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="180" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">3 hr</div>
-        <div class="qa-chip" role="button" tabindex="0" data-min="0" id="qa-custom-chip" onclick="selectQaDur(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDur(this)}">Custom…</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="10" data-click="selectQaDur" data-keyclick>10 min</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="15" data-click="selectQaDur" data-keyclick>15 min</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="20" data-click="selectQaDur" data-keyclick>20 min</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="30" data-click="selectQaDur" data-keyclick>30 min</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="45" data-click="selectQaDur" data-keyclick>45 min</div>
+        <div class="qa-chip active" role="button" tabindex="0" data-min="60" data-click="selectQaDur" data-keyclick>1 hr</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="90" data-click="selectQaDur" data-keyclick>1.5 hr</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="120" data-click="selectQaDur" data-keyclick>2 hr</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="180" data-click="selectQaDur" data-keyclick>3 hr</div>
+        <div class="qa-chip" role="button" tabindex="0" data-min="0" id="qa-custom-chip" data-click="selectQaDur" data-keyclick>Custom…</div>
       </div>
       <div id="qa-custom-row" style="display:none;margin-bottom:14px">
         <div style="display:flex;gap:10px">
@@ -726,8 +726,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
       </div>
       <div class="form-group" style="margin-bottom:6px"><label>Time of Day</label></div>
       <div class="qa-dn" id="qa-dn">
-        <div class="qa-dn-btn sel-day" id="qa-day" role="button" tabindex="0" aria-pressed="true" onclick="selectQaDN('day')" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDN('day')}">☀️<br>Day</div>
-        <div class="qa-dn-btn" id="qa-night" role="button" tabindex="0" aria-pressed="false" onclick="selectQaDN('night')" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDN('night')}">🌙<br>Night</div>
+        <div class="qa-dn-btn sel-day" id="qa-day" role="button" tabindex="0" aria-pressed="true" data-click="selectQaDN" data-arg="day" data-keyclick>☀️<br>Day</div>
+        <div class="qa-dn-btn" id="qa-night" role="button" tabindex="0" aria-pressed="false" data-click="selectQaDN" data-arg="night" data-keyclick>🌙<br>Night</div>
       </div>
       <div id="qa-sup-wrap" style="display:none">
         <div class="form-group" style="margin-bottom:6px"><label id="qa-sup-label">Supervisor</label></div>
@@ -735,20 +735,20 @@ body{display:flex;flex-direction:column;overflow:hidden}
       </div>
       <div class="form-group" style="margin-bottom:6px"><label>Tags (optional)</label></div>
       <div class="qa-chips" id="qa-tag-chips">
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="highway" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🛣️ Highway</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="city" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🏙️ City</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="rural" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌳 Rural</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="rain" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌧️ Rain</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="snow" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">❄️ Snow</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="parking" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🅿️ Parking</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="lesson" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🎓 Pro lesson</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="confident" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">💪 Confident</div>
-        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="challenging" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">😰 Tough</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="highway" data-click="toggleChip" data-keyclick>🛣️ Highway</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="city" data-click="toggleChip" data-keyclick>🏙️ City</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="rural" data-click="toggleChip" data-keyclick>🌳 Rural</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="rain" data-click="toggleChip" data-keyclick>🌧️ Rain</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="snow" data-click="toggleChip" data-keyclick>❄️ Snow</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="parking" data-click="toggleChip" data-keyclick>🅿️ Parking</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="lesson" data-click="toggleChip" data-keyclick>🎓 Pro lesson</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="confident" data-click="toggleChip" data-keyclick>💪 Confident</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="challenging" data-click="toggleChip" data-keyclick>😰 Tough</div>
       </div>
     </div>
     <div class="modal-actions">
-      <button class="btn-outline" style="flex:0 0 auto;padding:11px 16px" onclick="closeQuickModal()">Cancel</button>
-      <button class="btn-save-notes" style="flex:1" onclick="saveQuickDrive()">Save Drive</button>
+      <button class="btn-outline" style="flex:0 0 auto;padding:11px 16px" data-click="closeQuickModal">Cancel</button>
+      <button class="btn-save-notes" style="flex:1" data-click="saveQuickDrive">Save Drive</button>
     </div>
   </div>
 </div>
@@ -4672,6 +4672,40 @@ function obFinish(){
   document.getElementById('onboard-overlay').classList.remove('open');
   renderDashboard();
 }
+
+// ═══════════════════════════════════════════════════
+// EVENT DISPATCH
+// ═══════════════════════════════════════════════════
+// No inline on*= handlers (B21), so the CSP needs no 'unsafe-inline' for scripts. Markup names an
+// action instead: data-click / data-change / data-input / data-toggle="name", read from ACTIONS
+// (an allow-list: an attribute can only reach these), with any argument in data-arg. data-keyclick
+// makes Space and Enter click a non-button control (chips, role="button"/"checkbox" divs).
+function toggleChip(el){el.classList.toggle('active');el.setAttribute('aria-checked',el.classList.contains('active'));}
+const ACTIONS={
+  // static markup: header, modals, onboarding, quick add
+  navigate:el=>navigate(el.dataset.arg),
+  openHelp:()=>openHelp(), closeHelp:()=>closeHelp(),
+  closeModal:()=>closeModal(), startReplay:()=>startReplay(), shareSession:()=>shareSession(),
+  closeManualModal:()=>closeManualModal(), saveManualDrive:()=>saveManualDrive(),
+  pickManualSupervisor:el=>pickManualSupervisor(el.value),
+  toggleChip:el=>toggleChip(el),
+  obNext:el=>obNext(+el.dataset.arg), obFinish:()=>obFinish(),
+  closeQuickModal:()=>closeQuickModal(), saveQuickDrive:()=>saveQuickDrive(),
+  selectQaDur:el=>selectQaDur(el), selectQaDN:el=>selectQaDN(el.dataset.arg),
+};
+function dispatchAction(attr,e){
+  const el=e.target.closest?.('[data-'+attr+']');if(!el)return;
+  const fn=ACTIONS[el.getAttribute('data-'+attr)];
+  if(fn)fn(el,e);
+}
+for(const type of ['click','change','input'])document.addEventListener(type,e=>dispatchAction(type,e));
+// toggle (on <details>) does not bubble: listen in the capture phase
+document.addEventListener('toggle',e=>dispatchAction('toggle',e),true);
+document.addEventListener('keydown',e=>{
+  if(e.key!==' '&&e.key!=='Enter')return;
+  const el=e.target.closest?.('[data-keyclick]');
+  if(el){e.preventDefault();el.click();}
+});
 
 // ═══════════════════════════════════════════════════
 // INIT

@@ -134,6 +134,7 @@ open the range you need.
 | Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
 | Helpers | 3564–3633 | `esc` 3567, `haversineMeters` 3570, `routeDistMiles` 3576, `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595 + `setCategoryChips` (B6, state category chips in manual and quick add), `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
 | Onboarding | 3634–3675 | `initOnboarding` 3636, `obNext` 3650, `obFocus` 3664, `obFinish` 3666 |
+| Event dispatch (B21) | `// EVENT DISPATCH` banner, before Init | No inline `on*=` handlers: markup carries `data-click`/`data-change`/`data-input`/`data-toggle="name"` (+ `data-arg`), looked up in the `ACTIONS` allow-list by `dispatchAction`; `data-keyclick` makes Space/Enter click chips and role=button divs; `toggleChip` |
 | Init | 3676–3741 | service worker registration 3679, parent-view detection 3688, `#drive` shortcut 3703, GPS check 3711, pull sync on load 3717, visibility handler 3729 |
 
 ### Other files
@@ -163,6 +164,7 @@ open the range you need.
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
 | `tests/history.spec.js` | 390 | Filters, search, swipe delete, undo, toast queue, JSON/CSV export, print |
+| `tests/csp.spec.js` | | B21: no inline handlers, the `ACTIONS` dispatcher (unknown names do nothing), `data-keyclick` keyboard activation |
 | `tests/certificate.spec.js` | 115 | Completion certificate: shown only when every requirement is met, print and share totals only, met-on date |
 | `tests/forms.spec.js` | 170 | State-form print: OH, CA, TX (2-hour daily cap), MN, IN, FL (12-month log) layouts, H/M day-night split, totals, category drives left out, fallback to the generic record, Settings button |
 | `tests/sync-lifecycle.spec.js` | 357 | Create/connect sync, old-code rejection and drop at load, connect confirm, parent link and revoke, copy/email code |

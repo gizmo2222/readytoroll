@@ -52,7 +52,7 @@ test('manual entry: picking fills the fields, a new name is added, a known one (
   const save = (pick, typed) => page.evaluate(([pick, typed]) => {
     openManualModal();
     const sel = document.getElementById('m-sup-pick');
-    sel.value = pick; sel.dispatchEvent(new Event('change'));
+    sel.value = pick; sel.dispatchEvent(new Event('change', { bubbles: true }));
     const filled = [document.getElementById('m-supervisor').value, document.getElementById('m-license').value];
     if (typed != null) document.getElementById('m-supervisor').value = typed;
     const set = (id, v) => { document.getElementById(id).value = v; };
