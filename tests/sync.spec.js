@@ -43,7 +43,8 @@ test('the parent summary holds only progress fields', async ({ page }) => {
     const d = await syncCall('get', { id: p.token });
     return unseal(await importParentKey(p.key), d.blob);
   }, parent);
-  expect(Object.keys(data).sort()).toEqual(['driverName', 'reqs', 'sessions', 'v']);
+  expect(Object.keys(data).sort()).toEqual(['driverName', 'prior', 'reqs', 'sessions', 'v']);
+  expect(Object.keys(data.prior).sort()).toEqual(['night', 'total']);   // starting hours: two numbers only
   const allowed = new Set(['id', 'startTime', 'duration', 'isNight', 'nightMin', 'distance', 'tags', 'weather']);
   for (const s of data.sessions) {
     for (const k of Object.keys(s)) expect(allowed.has(k), `unexpected field ${k}`).toBe(true);
