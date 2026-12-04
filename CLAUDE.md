@@ -39,7 +39,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (286 tests; under a minute; it starts its own server on port 4173).
+Run the suite (297 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -117,6 +117,7 @@ open the range you need.
 | Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189, `sessionNightMin` 1199, `computeTotals` 1206, `getTotals` 1233, `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
 | GPS permission | 1251–1277 | `checkGpsPermission` 1253, `gpsWarnHTML` 1266 |
 | Cloud sync (E2E) | 1278–1686 | constants 1317 (`SYNC_KDF_ITER` 310000), `isLegacyCode` 1334 (old 8-char codes: dropped at load ~940, rejected in connect), `genSyncCode` 1335, `deriveSyncKeys` 1347, `seal`/`unseal` 1363–1369, `syncCall` 1375, `parentSummary` 1383 (allow-list!), `mergeSyncData` 1397, `createSyncCode` 1424, `connectSyncCode` 1439 (asks before merging local drives), `SYNC_MAX_BLOB` 1462, `applyRemote` 1476, `pushSync` 1485, `pullSync` 1486, `scheduleSyncPush` 1544 (4 s debounce), `disconnectSync` 1567, `syncCodeHTML` 1615, `emailSyncCode` 1661 (warns first) |
+| Supervisors (B5) | `// SUPERVISORS` banner, before Quick add | `settings.supervisors=[{id,name,license,updatedAt,removed?}]` (synced in the sealed blob, never in `parentSummary`), `liveSupervisors`/`supById`, `addSupervisor`/`updateSupervisor`/`removeSupervisor` (tombstone), `supervisorFor` (manual auto-add), `supFields`, `rememberSupervisor` (`settings.lastSupervisorId`), `cleanSupervisors`/`mergeSupervisors` (newer `updatedAt` wins; sync and import), `supChipsHTML` (quick add and drive idle `#drive-sup`), `supervisorCardInner` (`#sup-card` in settings), `fillManualSupPicker`/`pickManualSupervisor` |
 | Quick add | 1687–1753 | `openQuickModal` 1689, `selectQaDur`/`selectQaDN` 1710–1720, `saveQuickDrive` 1730 |
 | Parent read-only view | 1754–1844 | `computeEarnedMilestones` 1756, `initParentView` 1764 |
 | Records, badges, milestones, confetti | 1845–1997 | `getPersonalRecords` 1847, `updateSkillsBadge` 1878, `checkMilestones` 1889, confetti IIFE 1909–1984 (`launchConfetti` 1967), `milestonesHTML` 1985 |
@@ -153,6 +154,7 @@ open the range you need.
 | `tests/sync-import.spec.js` | 327 | Sync and import data-loss cases |
 | `tests/home-drive.spec.js` | 223 | GPS permission, swipe nav, storage fallbacks, inclement codes, skills badge, timers, compass, first-run panel |
 | `tests/skills.spec.js` | 225 | Skills view, statuses, tips, suggestions |
+| `tests/supervisors.spec.js` | 216 | Saved supervisors: settings card, manual/quick-add/drive-idle pickers, two-device merge, import validation, parent and wire exclusion |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |

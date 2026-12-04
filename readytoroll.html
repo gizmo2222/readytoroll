@@ -353,6 +353,15 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .qa-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .qa-chip{border:1.5px solid var(--border);background:var(--card);border-radius:99px;padding:9px 16px;font-size:.84rem;font-weight:600;cursor:pointer;color:var(--text);transition:all .15s}
 .qa-chip.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+/* Supervisors (settings card, drive-idle picker) */
+.sup-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.sup-info{flex:1;min-width:0}
+.sup-name{font-weight:700;overflow-wrap:anywhere}
+.sup-license,.sup-help{color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}
+.sup-btn{flex:0 0 auto;padding:8px 14px}
+.drive-sup{width:100%;max-width:420px;margin-bottom:16px}
+.drive-sup-label{font-weight:700;margin-bottom:8px}
+#drive-pre .sup-chips{justify-content:center}
 .qa-dn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .qa-dn-btn{border:1.5px solid var(--border);background:var(--card);border-radius:10px;padding:13px 10px;text-align:center;cursor:pointer;font-weight:600;font-size:.88rem;transition:all .15s;line-height:1.4}
 .qa-dn-btn.sel-day{background:var(--amber-lt);border-color:var(--amber);color:var(--amber-ink)}
@@ -601,6 +610,9 @@ body{display:flex;flex-direction:column;overflow:hidden}
           <option value="auto">🌗 Auto (split at sunset)</option><option value="day">☀️ All day</option><option value="night">🌙 All night</option>
         </select>
       </div>
+      <div class="form-group" id="m-sup-pick-group" style="display:none"><label for="m-sup-pick">Supervisor</label>
+        <select id="m-sup-pick" class="field-inline" style="width:100%" onchange="pickManualSupervisor(this.value)"></select>
+      </div>
       <div class="form-group"><label for="m-supervisor">Supervisor Name</label><input type="text" id="m-supervisor" placeholder="e.g. Jane Smith"></div>
       <div class="form-group"><label for="m-license">Supervisor License #</label><input type="text" id="m-license" placeholder="Optional"></div>
       <div class="form-group"><label for="m-location">Location (optional)</label><input type="text" id="m-location" placeholder="e.g. Springfield, IL"></div>
@@ -698,6 +710,10 @@ body{display:flex;flex-direction:column;overflow:hidden}
       <div class="qa-dn" id="qa-dn">
         <div class="qa-dn-btn sel-day" id="qa-day" role="button" tabindex="0" aria-pressed="true" onclick="selectQaDN('day')" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDN('day')}">☀️<br>Day</div>
         <div class="qa-dn-btn" id="qa-night" role="button" tabindex="0" aria-pressed="false" onclick="selectQaDN('night')" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();selectQaDN('night')}">🌙<br>Night</div>
+      </div>
+      <div id="qa-sup-wrap" style="display:none">
+        <div class="form-group" style="margin-bottom:6px"><label id="qa-sup-label">Supervisor</label></div>
+        <div id="qa-sup-slot"></div>
       </div>
       <div class="form-group" style="margin-bottom:6px"><label>Tags (optional)</label></div>
       <div class="qa-chips" id="qa-tag-chips">
@@ -1026,7 +1042,7 @@ function loadSettings(){
   }catch{return defaultSettings();}
 }
 function defaultSettings(){
-  return{driverName:'',state:'CA',customTotal:null,customNight:null,goalDate:'',accentHue:217,fontSize:'medium',onboardingDone:false,vibeTheme:'default',carEmoji:'🚗',carNickname:'',carHue:0,syncCode:'',parentToken:'',parent:null};
+  return{driverName:'',state:'CA',customTotal:null,customNight:null,goalDate:'',accentHue:217,fontSize:'medium',onboardingDone:false,vibeTheme:'default',carEmoji:'🚗',carNickname:'',carHue:0,supervisors:[],syncCode:'',parentToken:'',parent:null};
 }
 // Guarded write: returns false (and tells the user once, even if several saves fail together) when the browser refuses it
 var storageToastAt=0;
@@ -1421,6 +1437,7 @@ function parentSummary() {
 // Merge another device's copy into this one: the newer edit (updatedAt) wins, a delete
 // beats any copy last edited before it, and deletes are kept so they reach every device.
 function mergeSyncData(data) {
+  mergeSupervisors(data && data.supervisors);   // the supervisor list rides in the sealed blob: newer updatedAt wins per id
   const tomb = addTombstones(loadTombstones(), data && data.deleted);
   const byId = new Map(sessions.map(s => [s.id, s]));
   let added = 0, changed = 0, removed = 0;
@@ -1520,7 +1537,7 @@ async function pushSyncNow() {
     const cur = await syncCall('get', { id });
     if (cur.ok && cur.blob) { applyRemote(await unseal(key, cur.blob)); }
     else if (cur.status !== 404) throw new Error(cur.error || 'Pull failed');
-    const sealSync = () => seal(key, { v: 2, sessions, deleted: tombstoneList(), parent: settings.parent || null, parentAt: settings.parentAt || 0 });
+    const sealSync = () => seal(key, { v: 2, sessions, deleted: tombstoneList(), supervisors: supList(), parent: settings.parent || null, parentAt: settings.parentAt || 0 });
     const blob = await sealSync();
     if (blob.length > SYNC_MAX_BLOB) { syncStatus = 'big'; updateSyncUI(); return false; }
     let d = await syncCall('put', { id, blob });
@@ -1699,6 +1716,146 @@ function emailSyncCode(){
 }
 
 // ═══════════════════════════════════════════════════
+// SUPERVISORS
+// ═══════════════════════════════════════════════════
+// settings.supervisors=[{id,name,license,updatedAt,removed?}]: exported and synced in the sealed blob, never in
+// parentSummary. A drive keeps supervisorId plus a copy of the name and license, so history, search, CSV and the
+// printed log read the strings and old drives need nothing. Removing keeps a tombstone so sync can't bring it back.
+const SUP_NAME_MAX=80,SUP_LICENSE_MAX=40,SUP_MAX=100;
+function supList(){return Array.isArray(settings.supervisors)?settings.supervisors:[];}
+function liveSupervisors(){return supList().filter(s=>s&&!s.removed);}
+function supById(id){return id?liveSupervisors().find(s=>s.id===id)||null:null;}
+// An edit time later than the entry's last one, even on a fast double tap, so the edit wins every merge
+function supStamp(prev){const t=Math.max(Date.now(),(Date.parse(prev||'')||0)+1);return new Date(t).toISOString();}
+function supervisorsChanged(){saveSettings();scheduleSyncPush();renderSupervisorCard();}
+function addSupervisor(name,license=''){
+  name=String(name||'').trim().slice(0,SUP_NAME_MAX);license=String(license||'').trim().slice(0,SUP_LICENSE_MAX);
+  if(!name)return null;
+  const s={id:genId(),name,license,updatedAt:new Date().toISOString()};
+  settings.supervisors=[...supList(),s];supervisorsChanged();
+  return s;
+}
+function updateSupervisor(id,name,license){
+  name=String(name||'').trim().slice(0,SUP_NAME_MAX);license=String(license||'').trim().slice(0,SUP_LICENSE_MAX);
+  if(!name){toast('Enter a name');return false;}
+  settings.supervisors=supList().map(s=>s.id===id?{...s,name,license,updatedAt:supStamp(s.updatedAt)}:s);
+  supervisorsChanged();
+  return true;
+}
+function removeSupervisor(id){
+  const s=supById(id);if(!s)return;
+  settings.supervisors=supList().map(x=>x.id===id?{id:x.id,name:x.name,license:x.license,updatedAt:supStamp(x.updatedAt),removed:true}:x);
+  if(settings.lastSupervisorId===id)delete settings.lastSupervisorId;
+  supEditingId=null;supervisorsChanged();
+  toast(s.name+' removed. Past drives keep the name.');
+}
+// The live supervisor with this name (any case), or a new one added to the list; null for an empty name
+function supervisorFor(name,license){
+  const n=String(name||'').trim();if(!n)return null;
+  return liveSupervisors().find(s=>s.name.toLowerCase()===n.toLowerCase())||addSupervisor(n,license);
+}
+// The drive fields for a supervisor (or for none)
+function supFields(sup){return sup?{supervisorId:sup.id,supervisor:sup.name,supervisorLicense:sup.license||''}:{supervisor:'',supervisorLicense:''};}
+function rememberSupervisor(id){if(id)settings.lastSupervisorId=id;else delete settings.lastSupervisorId;saveSettings();}
+// A list from a backup file or another device: valid ids, capped strings, one entry per id
+function cleanSupervisors(list){
+  if(!Array.isArray(list))return [];
+  const out=[],seen=new Set();
+  for(const r of list){
+    if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.id!=='string'||!SESSION_ID_RE.test(r.id)||seen.has(r.id))continue;
+    const name=typeof r.name==='string'?r.name.trim().slice(0,SUP_NAME_MAX):'';
+    if(!name&&!r.removed)continue;
+    seen.add(r.id);
+    const e={id:r.id,name,license:typeof r.license==='string'?r.license.trim().slice(0,SUP_LICENSE_MAX):'',updatedAt:cleanIso(r.updatedAt)||EPOCH_ISO};
+    if(r.removed)e.removed=true;
+    out.push(e);
+    if(out.length>=SUP_MAX)break;
+  }
+  return out;
+}
+// Merge by id: the newer updatedAt wins, removed entries stay as tombstones. Returns true when the list changed.
+function mergeSupervisors(remote){
+  const incoming=cleanSupervisors(remote);
+  if(!incoming.length)return false;
+  const byId=new Map(supList().map(s=>[s.id,s]));
+  let changed=false;
+  for(const r of incoming){
+    const mine=byId.get(r.id);
+    if(!mine||(r.updatedAt||'')>(mine.updatedAt||'')){byId.set(r.id,r);changed=true;}
+  }
+  if(!changed)return false;
+  settings.supervisors=[...byId.values()];
+  if(settings.lastSupervisorId&&!supById(settings.lastSupervisorId))delete settings.lastSupervisorId;
+  saveSettings();renderSupervisorCard();
+  if(currentView==='drive'&&!activeSession)renderDrive();
+  return true;
+}
+// Chip row (quick add, drive idle): "No one" plus each live supervisor, as one radio group
+function supChipsHTML(groupId,labelId,selectedId,pickFn){
+  const chip=(id,label)=>`<div class="qa-chip${id===selectedId?' active':''}" role="radio" tabindex="0" aria-checked="${id===selectedId}" data-id="${esc(id)}" onclick="${pickFn}(this)" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();${pickFn}(this)}">${label}</div>`;
+  return `<div class="qa-chips sup-chips" id="${groupId}" role="radiogroup" aria-labelledby="${labelId}">${chip('','No one')}${liveSupervisors().map(s=>chip(s.id,'👤 '+esc(s.name))).join('')}</div>`;
+}
+function markSupChip(el){
+  el.parentElement.querySelectorAll('.qa-chip').forEach(c=>{const on=c===el;c.classList.toggle('active',on);c.setAttribute('aria-checked',on?'true':'false');});
+  return el.dataset.id||'';
+}
+// Settings card: add, rename (inline form) and remove
+let supEditingId=null;
+function supervisorCardInner(){
+  const rows=liveSupervisors().map(s=>s.id===supEditingId
+    ?`<div class="sup-row sup-editing">
+        <div class="form-group"><label for="sup-edit-name">Name</label><input id="sup-edit-name" type="text" maxlength="${SUP_NAME_MAX}" value="${esc(s.name)}"></div>
+        <div class="form-group"><label for="sup-edit-license">License # (optional)</label><input id="sup-edit-license" type="text" maxlength="${SUP_LICENSE_MAX}" value="${esc(s.license||'')}"></div>
+        <div class="btn-row"><button class="btn-outline" onclick="supEditingId=null;renderSupervisorCard()">Cancel</button><button class="btn-save-notes" data-id="${esc(s.id)}" onclick="saveSupervisorEdit(this.dataset.id)">Save</button></div>
+      </div>`
+    :`<div class="sup-row">
+        <div class="sup-info"><div class="sup-name">👤 ${esc(s.name)}</div>${s.license?`<div class="sup-license">License ${esc(s.license)}</div>`:''}</div>
+        <button class="btn-outline sup-btn" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.name)}" onclick="supEditingId=this.dataset.id;renderSupervisorCard();document.getElementById('sup-edit-name')?.focus()">Edit</button>
+        <button class="btn-outline sup-btn" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.name)}" onclick="removeSupervisor(this.dataset.id)">Remove</button>
+      </div>`).join('');
+  return `<div class="section-title" style="margin-top:0">👤 Supervisors</div>
+    <p class="sup-help">The adults you drive with. Pick one when you log a drive and their name and license go on your log.</p>
+    <div id="sup-list">${rows||'<p class="sup-help" id="sup-empty">No supervisors yet.</p>'}</div>
+    <div class="form-group"><label for="sup-new-name">Supervisor name</label><input id="sup-new-name" type="text" maxlength="${SUP_NAME_MAX}" placeholder="e.g. Jane Smith"></div>
+    <div class="form-group"><label for="sup-new-license">License # (optional)</label><input id="sup-new-license" type="text" maxlength="${SUP_LICENSE_MAX}" placeholder="Optional"></div>
+    <button class="btn-outline" style="width:100%" onclick="addSupervisorForm()">Add supervisor</button>`;
+}
+function renderSupervisorCard(){const c=document.getElementById('sup-card');if(c)c.innerHTML=supervisorCardInner();}
+function addSupervisorForm(){
+  const n=document.getElementById('sup-new-name'),l=document.getElementById('sup-new-license');
+  const name=n.value.trim();
+  if(!name){toast('Enter a name');n.focus();return;}
+  if(liveSupervisors().some(s=>s.name.toLowerCase()===name.toLowerCase())){toast(name+' is already on the list');return;}
+  if(liveSupervisors().length>=SUP_MAX){toast('The list is full');return;}
+  addSupervisor(name,l.value);
+  toast(name.slice(0,SUP_NAME_MAX)+' added');
+  document.getElementById('sup-new-name')?.focus();
+}
+function saveSupervisorEdit(id){
+  const name=document.getElementById('sup-edit-name').value,license=document.getElementById('sup-edit-license').value;
+  if(liveSupervisors().some(s=>s.id!==id&&s.name.toLowerCase()===name.trim().toLowerCase())){toast(name.trim()+' is already on the list');return;}
+  supEditingId=null;
+  if(updateSupervisor(id,name,license))toast('Supervisor saved');
+  else{supEditingId=id;renderSupervisorCard();}
+}
+// Manual entry: choosing a supervisor fills the name and license; "Someone else" clears them for free text
+function fillManualSupPicker(selectedId,name){
+  const sel=document.getElementById('m-sup-pick'),live=liveSupervisors();
+  document.getElementById('m-sup-pick-group').style.display=live.length?'':'none';
+  sel.innerHTML=live.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')+'<option value="">Someone else</option>';
+  const n=String(name||'').trim().toLowerCase();
+  sel.value=(supById(selectedId)||(n&&live.find(s=>s.name.toLowerCase()===n))||{id:''}).id;
+}
+function pickManualSupervisor(id,focus=true){
+  const s=supById(id);
+  document.getElementById('m-supervisor').value=s?s.name:'';
+  document.getElementById('m-license').value=s?s.license||'':'';
+  if(!s&&focus)document.getElementById('m-supervisor').focus();
+}
+// Drive idle: the pick is remembered at once and copied onto the drive by startDrive
+function pickDriveSupervisor(el){rememberSupervisor(markSupChip(el));}
+
+// ═══════════════════════════════════════════════════
 // QUICK ADD
 // ═══════════════════════════════════════════════════
 function openQuickModal(){
@@ -1714,6 +1871,10 @@ function openQuickModal(){
   selectQaDN(sunDown?'night':'day');
   qaDNTouched=false;   // the sun decides unless the teen taps Day or Night
   document.querySelectorAll('#qa-tag-chips .qa-chip').forEach(c=>{c.classList.remove('active');c.setAttribute('aria-checked','false');});
+  const hasSup=liveSupervisors().length>0;
+  qaSupId=supById(settings.lastSupervisorId)?settings.lastSupervisorId:'';
+  document.getElementById('qa-sup-wrap').style.display=hasSup?'':'none';
+  document.getElementById('qa-sup-slot').innerHTML=hasSup?supChipsHTML('qa-sup-chips','qa-sup-label',qaSupId,'selectQaSup'):'';
   _modalTrigger=document.activeElement;
   document.getElementById('quick-modal').classList.add('open');
   setTimeout(()=>{const f=document.querySelector('#quick-modal .modal-sheet');if(f)f.focus();},50);
@@ -1730,6 +1891,9 @@ function selectQaDur(el){
   customRow.style.display=min===0?'block':'none';
   qaSelectedMin=min;
 }
+
+let qaSupId='';
+function selectQaSup(el){qaSupId=markSupChip(el);}
 
 let qaDNTouched=false;
 function selectQaDN(val){
@@ -1756,9 +1920,11 @@ function saveQuickDrive(){
   const now=new Date();
   const startTime=new Date(now.getTime()-durMin*60000).toISOString();
   const endTime=now.toISOString();
+  const sup=supById(qaSupId);
   const s={id:genId(),startTime,endTime,duration:durMin,isNight:qaIsNight,
-    supervisor:'',supervisorLicense:'',tags,
+    ...supFields(sup),tags,
     startLocation:null,endLocation:null,weather:null,route:[],distance:0,notes:'',manual:true,quick:true};
+  if(liveSupervisors().length)rememberSupervisor(sup?sup.id:'');
   sessions.push(applyNightSplit(s,qaDNTouched?(qaIsNight?'night':'day'):'auto'));
   onSessionsChanged();
   closeQuickModal();
@@ -2537,6 +2703,8 @@ function renderDrive(){
       </div>`:''}
       <h2>Ready to Drive?</h2>
       <p>Your route, time, speed, and weather are recorded automatically. Location access is optional.</p>
+      ${liveSupervisors().length?`<div class="drive-sup" id="drive-sup"><div class="drive-sup-label" id="drive-sup-label">Who's supervising?</div>
+        ${supChipsHTML('drive-sup-chips','drive-sup-label',supById(settings.lastSupervisorId)?settings.lastSupervisorId:'','pickDriveSupervisor')}</div>`:''}
       <button class="btn-big btn-start" onclick="startDrive()">Start Drive</button>
       <button class="btn-outline" style="width:100%;margin-top:10px;flex:none" onclick="openManualModal()">Add Drive Manually</button>
     </div>`;
@@ -2673,7 +2841,7 @@ async function startDrive(){
     duration:0,isNight:sunAltitude(Date.now(),...driveLatLng(null))<SUN_DOWN_DEG,
     startLocation:null,endLocation:null,weather:null,
     route:[],distance:0,lastSpeed:null,maxSpeed:null,avgSpeed:null,
-    speedSamples:[],notes:'',supervisor:'',supervisorLicense:'',
+    speedSamples:[],notes:'',...supFields(supById(settings.lastSupervisorId)),   // the pick on the idle screen
     lastMovedAt:Date.now()
   };
   ckptWarned=false;
@@ -3309,6 +3477,7 @@ function renderSettings(){
       </div>
       <div class="form-group"><label for="s-car-nick">Nickname (optional)</label><input id="s-car-nick" type="text" value="${esc(settings.carNickname||'')}" placeholder="e.g. Betty, The Beast" onchange="saveSettingsForm()"></div>
     </div>
+    <div class="card" id="sup-card">${supervisorCardInner()}</div>
     <div class="card">
       <div class="section-title" style="margin-top:0">☁️ Cloud Sync</div>
       ${syncCodeHTML()}
@@ -3450,6 +3619,7 @@ function cleanImportedSession(s){
     out[k]=nl;
   }
   capStr(out,'supervisor',80);capStr(out,'supervisorLicense',40);capStr(out,'notes',2000);
+  if(out.supervisorId!=null&&!(typeof out.supervisorId==='string'&&SESSION_ID_RE.test(out.supervisorId)))delete out.supervisorId;
   return out;
 }
 // Settings from a backup file: each key must have the type and range the app itself writes
@@ -3470,6 +3640,7 @@ function cleanImportedSettings(src){
   if('onboardingDone' in src)out.onboardingDone=!!src.onboardingDone;
   if(VIBE_THEMES.some(t=>t.id===src.vibeTheme))out.vibeTheme=src.vibeTheme;
   if(CAR_EMOJIS.includes(src.carEmoji))out.carEmoji=src.carEmoji;
+  if('supervisors' in src)out.supervisors=cleanSupervisors(src.supervisors);
   return out;
 }
 // Skills from a backup file: known skill ids with a known status only
@@ -3500,9 +3671,11 @@ function applyImport(data,mode='merge'){
     const dropped=sessions.filter(s=>!seen.has(s.id)).map(s=>({id:s.id,at:now}));   // so sync does not bring them back
     added=valid.length;
     const newSettings={...settings};
+    let importedSups=null;
     if(data.settings&&typeof data.settings==='object'){
       const clean=cleanImportedSettings(data.settings);
-      const allowed=Object.keys(defaultSettings()).filter(k=>!DEVICE_ONLY_SETTINGS.includes(k));
+      importedSups=clean.supervisors;   // merged, not replaced: the same rule as sync, so no device loses a name
+      const allowed=Object.keys(defaultSettings()).filter(k=>!DEVICE_ONLY_SETTINGS.includes(k)&&k!=='supervisors');
       for(const k of allowed)if(k in clean)newSettings[k]=clean[k];
     }
     const newSkills=data.skills&&typeof data.skills==='object'?cleanImportedSkills(data.skills):skillsData;
@@ -3513,8 +3686,10 @@ function applyImport(data,mode='merge'){
     catch{throw new Error('not enough storage space, nothing was changed');}
     sessions=valid;settings=newSettings;skillsData=newSkills;
     saveTombstones(tomb);
+    mergeSupervisors(importedSups);
     saveSkillsData();saveSettings();applyTheme();
   } else {
+    if(data.settings&&typeof data.settings==='object')mergeSupervisors(data.settings.supervisors);
     const tomb=loadTombstones();
     if(Array.isArray(data.deleted))addTombstones(tomb,data.deleted);
     const existing=new Set(sessions.map(s=>s.id));
@@ -3659,6 +3834,7 @@ function openManualModal(editId=null){
     document.getElementById('m-license').value=s.supervisorLicense||'';
     document.getElementById('m-location').value=s.startLocation?.city||s.startLocation?.address||'';
     document.getElementById('m-notes').value=s.notes||'';
+    fillManualSupPicker(s.supervisorId,s.supervisor);
   } else {
     const now=new Date();
     document.getElementById('m-date').value=localDateStr(now);
@@ -3668,6 +3844,8 @@ function openManualModal(editId=null){
     document.getElementById('m-daynight').value='auto';
     document.getElementById('m-supervisor').value='';document.getElementById('m-license').value='';
     document.getElementById('m-location').value='';document.getElementById('m-notes').value='';
+    fillManualSupPicker(settings.lastSupervisorId);
+    pickManualSupervisor(document.getElementById('m-sup-pick').value,false);
   }
   // Reset tag chips then apply saved tags for edits
   document.querySelectorAll('#m-tags .tag-chip').forEach(chip=>{
@@ -3735,22 +3913,26 @@ function saveManualDrive(){
   if(duration>24*60){toast('A drive can be at most 24 hours');return;}
   if(startVal&&new Date(startTime).getTime()>Date.now()+60000){toast("Drive can't be in the future");return;}
   endTime=new Date(new Date(startTime).getTime()+duration*60000).toISOString();
+  if(editingSessionId&&!sessions.some(x=>x.id===editingSessionId)){toast('This drive was removed on another device');closeManualModal();return;}
+  // A typed name that matches no supervisor joins the list; the drive keeps its id and the typed strings
+  const sup=supervisorFor(supervisor,supervisorLicense);
+  const supId=sup?{supervisorId:sup.id}:{};
   if(editingSessionId){
     const idx=sessions.findIndex(x=>x.id===editingSessionId);
-    if(idx===-1){toast('This drive was removed on another device');closeManualModal();return;}
-    const existing=sessions[idx];
+    const {supervisorId:_oldSup,...existing}=sessions[idx];
     const sl=existing.startLocation;
     const hadLocation=!!(sl&&(sl.city||sl.address));   // the field was prefilled, so empty now means clear
     const startLocation=location?{lat:sl?.lat??null,lng:sl?.lng??null,city:location,address:location}
       :hadLocation?(sl.lat!=null&&sl.lng!=null?{...sl,city:'',address:''}:null):sl;
-    sessions[idx]=applyNightSplit({...existing,startTime,endTime,duration,supervisor,supervisorLicense,tags,
+    sessions[idx]=applyNightSplit({...existing,startTime,endTime,duration,supervisor,supervisorLicense,...supId,tags,
       startLocation,timeUnknown:!startVal,
       notes,updatedAt:new Date().toISOString()},dnMode);
     toast('Drive updated');
   } else {
-    sessions.push(applyNightSplit({id:genId(),startTime,endTime,duration,supervisor,supervisorLicense,tags,
+    sessions.push(applyNightSplit({id:genId(),startTime,endTime,duration,supervisor,supervisorLicense,...supId,tags,
       startLocation:location?{lat:null,lng:null,city:location,address:location}:null,
       endLocation:null,weather:null,route:[],distance:0,notes,manual:true,...(startVal?{}:{timeUnknown:true})},dnMode));
+    if(sup)rememberSupervisor(sup.id);
     toast('Drive added');
   }
   onSessionsChanged();closeManualModal();
