@@ -68,14 +68,13 @@ test('a second device joins a created code typed with dashes and lower case', as
   await ctx.close();
 });
 
-test('the parent link keeps the key after # and the token in the query', async ({ page }) => {
+test('the parent link keeps the token and the key after #, with nothing in the query', async ({ page }) => {
   await openApp(page, { settings: { syncCode: 'ABCD2345EFGH', parent: { token: 'a'.repeat(32), key: 'KEY_abc-123' } }, url: '/readytoroll.html?x=1#old' });
   const url = await page.evaluate(() => parentLinkURL());
   const u = new URL(url);
   expect(u.pathname).toBe('/readytoroll.html');
-  expect(u.searchParams.get('parent')).toBe('a'.repeat(32));
-  expect(u.search).not.toContain('KEY_abc');
-  expect(u.hash).toBe('#k=KEY_abc-123');
+  expect(u.search).toBe('');
+  expect(u.hash).toBe('#p=' + 'a'.repeat(32) + '&k=KEY_abc-123');
   expect(url).not.toContain('x=1');
 });
 
@@ -92,8 +91,8 @@ test('sharing the parent link: needs sync, then share sheet, clipboard or toast'
   await page.evaluate(() => shareParentLink());
   await expect.poll(() => page.evaluate(() => __shared.length)).toBe(1);
   const shared = await page.evaluate(() => __shared);
-  expect(shared[0].url).toContain('?parent=');
-  expect(shared[0].url).toContain('#k=');
+  expect(shared[0].url).toMatch(/\/readytoroll\.html#p=[0-9a-f]{32}&k=[\w-]{43}$/);   // token and key after "#" only (B20)
+  expect(shared[0].url).not.toContain('?');
   expect(shared[0].title).toContain('Jamie');
 
   // clipboard path (no share sheet)
@@ -137,7 +136,7 @@ test('a denied clipboard write toasts instead of throwing', async ({ page }) => 
   await page.evaluate(() => copySyncCode());
   await expect.poll(() => toastText(page)).toBe('Your code: ABCD-EFGH-2345');
   await page.evaluate(() => shareParentLink());
-  await expect.poll(() => toastText(page)).toContain('?parent=');
+  await expect.poll(() => toastText(page)).toContain('#p=');
 });
 
 test('emailing the sync code builds a mailto with the code and the app address only', async ({ page }) => {

@@ -100,3 +100,104 @@ test('undo after a synced delete brings the drive back everywhere', async ({ pag
   expect(await ids(b)).toEqual(['s1', 's2']);
   await ctx.close();
 });
+
+// ── Write keys (B20) ──
+const parentLink = p => `/readytoroll.html#p=${p.token}&k=${p.key}`;
+
+test('every put and delete carries a write key made apart from the code, id and AES key; gets carry none', async ({ page }) => {
+  const { sync } = await openApp(page, { settings: { syncCode: CODE }, sessions: [sess({ duration: 30 })] });
+  const parent = await withParent(page);
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => clearAllData());
+  const puts = sync.calls.filter(c => c.body.action === 'put'), dels = sync.calls.filter(c => c.body.action === 'delete');
+  expect(dels.length).toBe(2);
+  for (const c of [...puts, ...dels]) expect(c.key).toMatch(/^[0-9a-f]{64}$/);
+  for (const c of sync.calls.filter(c => c.body.action === 'get')) expect(c.key).toBeNull();
+  const syncId = puts.find(c => c.body.id.length === 64).body.id;
+  const syncKey = puts.find(c => c.body.id === syncId).key, parentKey = puts.find(c => c.body.id === parent.token).key;
+  expect(syncKey).not.toBe(parentKey);
+  expect(dels.map(c => c.key).sort()).toEqual([syncKey, parentKey].sort());
+  // None of the PBKDF2 output (storage id and AES key) or the code shows up in a write key
+  const bits = await page.evaluate(async code => {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+    return toHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('readytoroll/sync/v2'), iterations: SYNC_KDF_ITER }, base, 512));
+  }, CODE);
+  expect(bits.slice(0, 64)).toBe(syncId);
+  for (const k of [syncKey, parentKey]) {
+    expect(bits).not.toContain(k.slice(0, 16));
+    expect(k).not.toContain(bits.slice(64, 80));
+    expect(k.toLowerCase()).not.toContain(CODE.toLowerCase());
+  }
+});
+
+test('another device with the same code makes the same write keys, so it can push, revoke and clear', async ({ page, browser, baseURL }) => {
+  const { sync } = await openApp(page, { settings: { syncCode: CODE } });
+  const parent = await withParent(page);
+  const { ctx, page: b } = await newDevice(browser, baseURL);
+  const { sync: sb } = await openApp(b, { store: sync.store, settings: { syncCode: CODE, parent, parentAt: Date.now() } });
+  expect(await b.evaluate(() => pushSync())).toBe(true);
+  const wk = c => c.key;
+  expect(sb.calls.filter(c => c.body.action === 'put').map(wk).sort()).toEqual(sync.calls.filter(c => c.body.action === 'put').map(wk).filter((k, i, a) => a.indexOf(k) === i).sort());
+  b.on('dialog', d => d.accept());
+  await b.evaluate(() => revokeParentToken());
+  await expect.poll(() => b.locator('.toast').last().textContent()).toBe('Parent link revoked and regenerated');
+  expect(sync.store.has(parent.token)).toBe(false);
+  await ctx.close();
+});
+
+test('a parent holding only the link cannot change or remove the progress blob', async ({ page }) => {
+  const { sync } = await openApp(page, { settings: { syncCode: CODE }, sessions: [sess({ duration: 30 })] });
+  const parent = await withParent(page);
+  const before = sync.store.get(parent.token);
+  await page.goto(parentLink(parent));
+  await expect(page.locator('#parent-content')).toContainText('Parent View');
+  const r = await page.evaluate(async t => {
+    const blob = JSON.stringify({ v: 2, iv: 'AAAAAAAAAAAAAAAA', ct: 'AAAA' });
+    return [(await syncCall('put', { id: t, blob })).status, (await syncCall('put', { id: t, blob }, 'ab'.repeat(32))).status,
+      (await syncCall('delete', { id: t })).status];
+  }, parent.token);
+  expect(r).toEqual([403, 403, 403]);
+  expect(sync.store.get(parent.token)).toBe(before);
+});
+
+test('a parent put refused with 403 (someone else keyed the token) drops the link like a revoked one', async ({ page }) => {
+  const { sync } = await openApp(page, { settings: { syncCode: CODE } });
+  const token = 'c'.repeat(32);
+  sync.store.writeKeys.set(token, 'ee'.repeat(32));
+  const r = await page.evaluate(async t => {
+    settings.parent = { token: t, key: b64u.enc(randomBytes(32)) }; settings.parentAt = Date.now(); saveSettings();
+    return [await pushSync(), settings.parent];
+  }, token);
+  expect(r).toEqual([true, null]);
+  expect(sync.store.has(token)).toBe(false);
+});
+
+test('parent links: new #p= links and old ?parent= links open the parent view; a bad #p= is refused', async ({ page }) => {
+  await openApp(page, { settings: { syncCode: CODE }, sessions: [sess({ duration: 90 })] });
+  const parent = await withParent(page);
+  const url = await page.evaluate(() => parentLinkURL());
+  expect(url).toBe(new URL(parentLink(parent), page.url()).href);
+  await page.goto(parentLink(parent));
+  await expect(page.locator('#parent-content')).toContainText('1.5');
+  await page.goto(`/readytoroll.html?parent=${parent.token}#k=${parent.key}`);   // links shared before B20
+  await expect(page.locator('#parent-content')).toContainText('1.5');
+  await page.goto('/readytoroll.html');
+  await page.goto('/readytoroll.html#p=zzz&k=x');
+  await expect(page.locator('body')).toContainText('This parent link is invalid or has expired.');
+});
+
+test('migration: a blob stored before write keys takes this device\'s key on its next push', async ({ page }) => {
+  // The first device seeds a keyless blob, as an old build left it on the server
+  const { sync } = await openApp(page, { settings: { syncCode: CODE }, sessions: [sess({ id: 'old1', duration: 40 })] });
+  await page.evaluate(() => pushSync());
+  const id = [...sync.store.writeKeys.keys()].find(k => k.length === 64);
+  sync.store.writeKeys.clear();
+  expect(await page.evaluate(() => pushSync())).toBe(true);
+  const keyed = sync.store.writeKeys.get(id);
+  expect(keyed).toMatch(/^[0-9a-f]{64}$/);
+  // From now on a keyless put (an old cached build) is refused and the blob is unchanged
+  const blob = sync.store.get(id);
+  const s = await page.evaluate(async i => (await syncCall('put', { id: i, blob: JSON.stringify({ v: 2, iv: 'x', ct: 'y' }) })).status, id);
+  expect(s).toBe(403);
+  expect(sync.store.get(id)).toBe(blob);
+});

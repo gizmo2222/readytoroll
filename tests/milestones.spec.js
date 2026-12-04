@@ -117,7 +117,7 @@ test('parent view shows a 0-hour state (Arkansas) as 0, not 50', async ({ page }
   const link = await page.evaluate(async () => {
     settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
     saveSettings(); await pushSync();
-    return `/readytoroll.html?parent=${settings.parent.token}#k=${settings.parent.key}`;
+    return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
   });
   await page.goto(link);
   await expect(page.locator('#parent-content')).toContainText('1.5');
@@ -130,7 +130,7 @@ test('parent view shows "Hours complete" only when night hours are met and the s
     const link = await page.evaluate(async () => {
       settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
       saveSettings(); await pushSync();
-      return `/readytoroll.html?parent=${settings.parent.token}#k=${settings.parent.key}`;
+      return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
     });
     await page.goto(link);
     await expect(page.locator('#parent-content')).toContainText('Parent View');

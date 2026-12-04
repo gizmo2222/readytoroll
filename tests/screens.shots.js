@@ -136,7 +136,7 @@ for (const width of pick('RTR_SHOTS_WIDTHS', Object.keys(WIDTHS))) {
         const link = await page.evaluate(async () => {
           settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
           saveSettings(); await pushSync();
-          return `/readytoroll.html?parent=${settings.parent.token}#k=${settings.parent.key}`;
+          return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
         });
         await page.goto(link);
         await page.waitForSelector('#parent-content .parent-badge, #parent-content h2', { timeout: 10000 }).catch(() => {});

@@ -75,6 +75,7 @@ async function openApp(page, opts = {}) {
   if (!page._rtrErrHook) { page._rtrErrHook = true; page.on('pageerror', e => pageErrors.push(String(e))); }
   const store = opts.store || new Map();
   const revoked = store.revoked || (store.revoked = new Set());   // deleted parent ids; rides on the shared store
+  const keys = store.writeKeys || (store.writeKeys = new Map());           // write key per id (B20); a blob seeded without one is a legacy blob
   const calls = [];
   const external = [];
   const weather = Object.assign({ code: 0, is_day: 1, temp: 60 }, opts.weather || {});
@@ -97,7 +98,11 @@ async function openApp(page, opts = {}) {
     display_name: '742 Evergreen Terrace, Springfield, CA', address: { road: 'Evergreen Terrace', city: 'Springfield', state: 'California' } }));
   await page.route('**/rtr-sync.php', async route => {
     const body = JSON.parse(route.request().postData() || '{}');
-    calls.push({ raw: route.request().postData(), body });
+    const key = route.request().headers()['x-write-key'] || null;
+    calls.push({ raw: route.request().postData(), body, key });
+    // Write keys as rtr-sync.php checks them: a stored key must match, a new blob needs one
+    if (key !== null && !/^[0-9a-f]{64}$/.test(key)) return json(route, { ok: false, error: 'Invalid write key' }, 400);
+    const forbidden = body.action !== 'get' && keys.has(body.id) && keys.get(body.id) !== key;
     if (body.action === 'get') {
       if (!store.has(body.id)) return json(route, { ok: false, error: 'Not found' }, 404);
       return json(route, { ok: true, blob: store.get(body.id), updatedAt: new Date().toISOString() });
@@ -106,9 +111,15 @@ async function openApp(page, opts = {}) {
       const s = JSON.parse(body.blob);   // same shape check as rtr-sync.php
       if (s.v !== 2 || typeof s.iv !== 'string' || typeof s.ct !== 'string') return json(route, { ok: false, error: 'Invalid payload' }, 400);
       if (revoked.has(body.id)) return json(route, { ok: false, error: 'Revoked' }, 410);   // as rtr-sync.php
+      if (forbidden) return json(route, { ok: false, error: 'Forbidden' }, 403);
+      if (!keys.has(body.id) && key === null && !store.has(body.id)) return json(route, { ok: false, error: 'Write key required' }, 403);
+      if (!keys.has(body.id) && key !== null) keys.set(body.id, key);
       store.set(body.id, body.blob); return json(route, { ok: true, updatedAt: new Date().toISOString() });
     }
-    if (body.action === 'delete') { if (String(body.id).length === 32) revoked.add(body.id); store.delete(body.id); return json(route, { ok: true }); }
+    if (body.action === 'delete') {
+      if (forbidden) return json(route, { ok: false, error: 'Forbidden' }, 403);
+      if (String(body.id).length === 32) revoked.add(body.id); store.delete(body.id); keys.delete(body.id); return json(route, { ok: true });
+    }
     return json(route, { ok: false, error: 'Unknown action' }, 400);
   });
 
