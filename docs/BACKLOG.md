@@ -19,9 +19,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 
 | Id | Item | Source | Size | Value | Status |
 |---|---|---|---|---|---|
-| B1 | Weekly streak with one freeze per four weeks (`getWeekStreak`), shown on home; keep the daily streak for its milestone | R5, research 5.1 | S | 3 | todo |
-| B2 | Home pace and projected finish ("At 3.2 h a week you finish around 14 Mar"; on track vs need X h/wk against `goalDate`) in place of the tiles that repeat the ring's "left" numbers | R4, research 4, review 6/27/36/45/48 | S | 3 | todo |
-| B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | todo |
+| B1 | Weekly streak with one freeze per four weeks (`getWeekStreak`), shown on home; keep the daily streak for its milestone | R5, research 5.1 | S | 3 | done 2026-12-04 |
+| B2 | Home pace and projected finish ("At 3.2 h a week you finish around 14 Mar"; on track vs need X h/wk against `goalDate`) in place of the tiles that repeat the ring's "left" numbers | R4, research 4, review 6/27/36/45/48 | S | 3 | done 2026-12-04 |
+| B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | done 2026-12-04 |
 | B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | todo |
 | B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | todo |
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | todo |
@@ -56,6 +56,21 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | todo |
 | B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | todo |
 | B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo |
+
+## Done
+
+**B1 (2026-12-04, eb98d80).** `getWeekStreak(list,now)` returns `{weeks,frozen,thisWeek}`: Sunday weeks, the
+current week stays open, a missed week is forgiven when the week before had a drive and the last freeze is 4+ weeks back.
+Home shows `#week-streak` from 2 weeks; the daily `getStreak` stays for streak7 and the dashboard. Landed without a
+merge commit (a `git pull --rebase` after the merge flattened it; not force-pushed). Later rows: pull before merging.
+
+**B2 (2026-12-04, 42f8c2c).** `homePace` + `paceCardHTML` (`#pace-card`) replace the countdown tiles on home: pace is
+the last 28 days / 4, finish date, and on track vs need X h a week against `goalDate`. `goalDate` doubles as the test
+date (no new setting); the dashboard `goalCard` is unchanged. Tests in `tests/entry.spec.js`.
+
+**B3 (2026-12-04, fc18201).** With no drives and none in progress, home shows only `#first-run` (`firstRunHTML`):
+the goal in a sentence (`goalSentence`), Start / Quick add / Add past drives, the handbook link, car line and tip.
+B6 (`nightOffsetMin`) should update the "Night hours start at sunset" wording in `goalSentence`. Tests in `tests/home-drive.spec.js`.
 
 ## How the L items split
 
