@@ -259,3 +259,41 @@ test('the first saved drive, or a drive in progress, replaces the first-run pane
   await expect(page.locator('#first-run')).toHaveCount(0);
   await expect(page.locator('#home-content .ring-wrap')).toHaveCount(1);
 });
+
+test('backup line on home: never backed up, after a JSON export, and going stale', async ({ page }) => {
+  await openApp(page, { sessions: [sess({ id: 'a' })] });
+  const line = page.locator('#backup-line');
+  await expect(line).toHaveText(/Not backed up yet · Back up now/);
+  await expect(line).toHaveClass(/stale/);
+  await page.evaluate(() => { window.download = () => {}; exportJSON(); renderHome(); });
+  await expect(line).toHaveText(/Last export just now$/);
+  await expect(line).not.toHaveClass(/stale/);
+  const at = await page.evaluate(() => JSON.parse(localStorage.getItem('rtr_settings')).lastExportAt);
+  expect(typeof at).toBe('number');
+  await page.evaluate(() => { settings.lastExportAt = Date.now() - 23 * 864e5; renderHome(); });
+  await expect(line).toHaveText(/Last export 23 days ago · Back up now/);
+  await expect(line).toHaveClass(/stale/);
+  await line.click();
+  await expect(page.locator('#settings-view')).toHaveClass(/active/);
+});
+
+test('backup line shows the last sync, survives a reload, and is never exported', async ({ page }) => {
+  await openApp(page, { settings: { syncCode: 'ABCDEFGHJKLM' }, sessions: [sess({ id: 'a' })] });
+  await expect(page.locator('#backup-line')).toHaveText(/Sync is on · not synced yet|Synced just now/);
+  await page.evaluate(() => pushSync());
+  await expect(page.locator('#backup-line')).toHaveText(/Synced just now$/);
+  await page.evaluate(() => { settings.syncedAt = Date.now() - 2 * 3600e3; saveSettings(); });
+  await page.reload();
+  await expect(page.locator('#backup-line')).toContainText(/Synced (2 h|just now)/);
+  await page.evaluate(() => { settings.syncedAt = Date.now() - 2 * 3600e3; settings.syncDirty = true; renderHome(); });
+  await expect(page.locator('#backup-line')).toHaveText(/Changes waiting to sync · last synced 2 h ago$/);
+  const payload = await page.evaluate(() => { settings.lastExportAt = 1; return exportPayload().settings; });
+  expect(payload.syncedAt).toBeUndefined();
+  expect(payload.lastExportAt).toBeUndefined();
+});
+
+test('fmtAgo rounds down to minutes, hours and days', async ({ page }) => {
+  await openApp(page);
+  expect(await page.evaluate(() => [0, 59e3, 5 * 60e3, 3600e3, 47 * 3600e3, 864e5 * 3, -5e3].map(d => fmtAgo(1e12 - d, 1e12)))).toEqual(
+    ['just now', 'just now', '5 min ago', '1 h ago', '1 day ago', '3 days ago', 'just now']);
+});
