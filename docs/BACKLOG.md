@@ -44,7 +44,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | done 2026-12-04 (starting hours; import split out as B39) |
 | B39 | RoadReady import: needs-decision. No RoadReady export format could be confirmed (public sources only describe a printable or emailed log, no columns or CSV). Recommendation: Nick exports a RoadReady log (CSV, PDF or the email) into `docs/`, then a session writes the parser from it; until then users type their RoadReady totals into Settings → Hours logged before ReadyToRoll (B18) | B18 | M | 2 | needs-decision |
 | B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | done 2026-12-04 |
-| B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | todo |
+| B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | done |
 | B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | todo |
 | B22 | Quick-add Day/Night chip shows the sun now, not over the backdated interval; recompute the preselection when the duration chip changes | quick-parent-milestones-5 | S | 1 | todo |
 | B23 | Parent view prints "0.0 total left" when under 0.05 h remains | quick-parent-milestones-9 | S | 1 | todo |
@@ -160,6 +160,12 @@ under `THIN_METERS` 5 m from the last kept one, first and last kept; distance is
 re-thinned (load, edit and sync leave them as they are). Tests in `tests/route-thin.spec.js`.
 **Batch 2026-12-04 (B17-B19).** 361 tests on master: 360 passed, 1 skipped (the symlink case). The push of all three merges deployed as run
 47346035632 (in progress when the ledger was written; `gh run list`).
+
+**B20 (2026-12-04; step 1 a664a95/merge 0d204af, step 2 59e7030/merge 25730fe, step 3 3bfd1ec/merge 6a74660).** `rtr-sync.php` requires `X-Write-Key`
+(HMAC of the blob id under an HKDF write secret from the sync code, never the code or keys) on put and delete; its SHA-256 sits in `{id}.key`.
+Keyless legacy blobs take one more keyless put and are keyed on the next keyed one (README deploy note). Parent links are `#p=token&k=key`; a link-only
+parent gets 403. Done directly, not by workers, so the auth code was read line by line; server and client ship in one push. B37 builds on it.
+**Batch 2026-12-04 (B20, three steps).** 372 tests on master: 371 passed, 1 skipped (the symlink case).
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
