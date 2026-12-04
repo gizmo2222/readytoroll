@@ -39,7 +39,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (317 tests; under a minute; it starts its own server on port 4173).
+Run the suite (341 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -128,7 +128,7 @@ open the range you need.
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
 | Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161, accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
-| Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL; per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, else the generic record) |
+| Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL; per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, `'certificate'` the completion certificate, else the generic record); completion certificate (B14, before `PRINT_CSS`): `certStats` (null until `progressLeft().allMet`; totals only), `certificateHTML`, `CERT_CSS`, `shareOrSave` (share sheet, then download; also used by `shareSession`), `shareCertificate`, `certCardHTML` (`#cert-card` on home and dashboard; Settings `#print-cert-btn`) |
 | Weather and geocoding | 3418–3442 | `fetchJSON` 3421, `fetchWeather` 3426, `reverseGeocode` 3433 |
 | Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
 | Helpers | 3564–3633 | `esc` 3567, `haversineMeters` 3570, `routeDistMiles` 3576, `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595 + `setCategoryChips` (B6, state category chips in manual and quick add), `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
@@ -160,6 +160,7 @@ open the range you need.
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
 | `tests/history.spec.js` | 390 | Filters, search, swipe delete, undo, toast queue, JSON/CSV export, print |
+| `tests/certificate.spec.js` | 115 | Completion certificate: shown only when every requirement is met, print and share totals only, met-on date |
 | `tests/forms.spec.js` | 170 | State-form print: OH, CA, TX (2-hour daily cap), MN, IN, FL (12-month log) layouts, H/M day-night split, totals, category drives left out, fallback to the generic record, Settings button |
 | `tests/sync-lifecycle.spec.js` | 357 | Create/connect sync, old-code rejection and drop at load, connect confirm, parent link and revoke, copy/email code |
 | `tests/service-worker.spec.js` | 197 | `rtr-service-worker.js` in a Node `vm` (install, activate, fetch strategies) plus registration |
