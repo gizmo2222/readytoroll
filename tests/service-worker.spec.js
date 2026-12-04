@@ -148,10 +148,11 @@ test('cache-first misses fetch the network and cache only ok responses', async (
 });
 
 const opaque = () => ({ ok: false, status: 0, type: 'opaque', clone() { return this; } });
+const corsTile = () => ({ ok: true, status: 200, type: 'cors', clone() { return this; } });
 const tileUrl = n => `https://a.tile.openstreetmap.org/1/${n}/3.png`;
 
-test('an opaque tile is cached in the tile cache and served from it next time', async () => {
-  const resp = opaque();
+test('an ok tile is cached in the tile cache and served from it next time', async () => {
+  const resp = corsTile();
   const w = loadWorker({ fetchImpl: () => resp });
   const u = tileUrl(1);
   expect((await doFetch(w, u)).response).toBe(resp);
@@ -163,18 +164,21 @@ test('an opaque tile is cached in the tile cache and served from it next time', 
   expect(w.log.fetched).toEqual([]);
 });
 
-test('an ok tile is cached too, and a 404 tile is not', async () => {
-  const bad = tileUrl(9);
-  const w = loadWorker({ fetchImpl: u => (u === bad ? new Response('', { status: 404 }) : new Response('png')) });
+test('opaque and 404 tiles are served but not cached (opaque ones cost ~7 MB of quota each)', async () => {
+  const bad = tileUrl(9), op = tileUrl(8), resp = opaque();
+  const w = loadWorker({ fetchImpl: u => (u === bad ? new Response('', { status: 404 }) : u === op ? resp : new Response('png')) });
   await doFetch(w, tileUrl(2));
   expect((await doFetch(w, bad)).response.status).toBe(404);
+  expect((await doFetch(w, op)).response).toBe(resp);
   await settle();
-  expect(w.store.get('rtr-tiles-v1').has(tileUrl(2))).toBe(true);
-  expect(w.store.get('rtr-tiles-v1').has(bad)).toBe(false);
+  const tiles = w.store.get('rtr-tiles-v1');
+  expect(tiles.has(tileUrl(2))).toBe(true);
+  expect(tiles.has(bad)).toBe(false);
+  expect(tiles.has(op)).toBe(false);
 });
 
 test('the tile cache is capped at TILE_MAX and evicts the oldest first', async () => {
-  const w = loadWorker({ fetchImpl: () => opaque() });
+  const w = loadWorker({ fetchImpl: () => corsTile() });
   const max = vm.runInContext('TILE_MAX', w.ctx);
   expect(max).toBe(300);
   const total = max + 5;
@@ -183,6 +187,13 @@ test('the tile cache is capped at TILE_MAX and evicts the oldest first', async (
   expect(keys.length).toBe(max);
   expect(keys[0]).toBe(tileUrl(5));              // 0..4 evicted
   expect(keys[keys.length - 1]).toBe(tileUrl(total - 1));
+});
+
+test('the page asks Leaflet for CORS tiles so they can be cached', async () => {
+  const html = fs.readFileSync(path.join(appRoot, 'readytoroll.html'), 'utf8');
+  const layers = html.match(/L\.tileLayer\(OSM_TILES[^)]*\)/g);
+  expect(layers.length).toBe(2);
+  for (const l of layers) expect(l).toContain('crossOrigin:true');
 });
 
 test('offline with no cached tile the fetch rejects', async () => {

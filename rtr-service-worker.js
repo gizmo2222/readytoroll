@@ -80,8 +80,9 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Map tiles: cache-first in their own bounded cache. Leaflet loads tiles through <img>
-  // (no-cors), so a good response is opaque (ok is false, status 0): cache those too.
+  // Map tiles: cache-first in their own bounded cache. The page asks Leaflet for CORS tiles
+  // (crossOrigin), so a good tile is a readable 200. Opaque (no-cors) tiles are served but
+  // never cached: Chrome counts each one as ~7 MB of quota, so 300 would eat gigabytes.
   // Eviction is FIFO by insertion order (cache.keys()); a hit is not re-ordered, which is
   // good enough for a cap. Offline with no cached tile the fetch rejects and Leaflet
   // shows its own empty tile.
@@ -91,7 +92,7 @@ self.addEventListener('fetch', e => {
         cache.match(e.request).then(cached => {
           if (cached) return cached;
           return fetch(e.request).then(response => {
-            if (response.ok || response.type === 'opaque') {
+            if (response.ok) {
               const clone = response.clone();
               cache.put(e.request, clone)
                 .then(() => cache.keys())
