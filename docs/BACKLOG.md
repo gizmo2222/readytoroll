@@ -85,13 +85,16 @@ B6 (`nightOffsetMin`) should update the "Night hours start at sunset" wording in
 drives keep `supervisorId` plus copied strings. Synced in the sealed blob (`mergeSupervisors`, newer `updatedAt` wins, removals stay
 as tombstones) and merged on import; `parentSummary` untouched. For B9: the idle pick saves device-only `settings.lastSupervisorId`, which `startDrive` copies.
 
-**B6 (2026-12-04, e1a84d9).** Bad weather stays the existing `inclement` (no `badWeather`). OH `nightOffsetMin:30`: `nightMinutes`
+**B6 (2026-12-04, e1a84d9, merge 1b9fe66).** Bad weather stays the existing `inclement` (no `badWeather`). OH `nightOffsetMin:30`: `nightMinutes`
 takes an offset, `applyNightSplit` stores `s.nightOffsetMin` on sun splits, and `resplitForState` re-splits sun drives at
 load, on a state change, after a sync merge and after import (never manual ones, never bumping `updatedAt`). MI `checkpoints`
 show in `stateRulesHTML` (`#checkpoint-card`) and `#home-checkpoint`. TX `categories` tags (`observation`, `instruction`;
 chips added by `setCategoryChips` only when the state has them) count in `computeTotals().categoryHours` and not in
 total/night/inclement, for every state (global `CATEGORY_TAGS`), so the parent view matches without new summary fields;
 `parentSummary` reqs are now pinned to total/night/inclement/note/stateName. Tests in `tests/totals.spec.js` and `tests/state-rules.spec.js`. MI numbers checked from search text only (michigan.gov answered 403); TX's 24 h classroom part is not logged.
+
+**Batch 2026-12-04 (B4-B6).** 306 tests pass on master (a worker crash in `sync-server.spec.js` once under load; rerun alone, 22/22).
+Deploy runs for the B4, B5 and B6 merges all went green (`gh run list`, run 47329921912 last).
 
 ## How the L items split
 
