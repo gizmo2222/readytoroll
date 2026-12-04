@@ -41,8 +41,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | done 2026-12-04 |
 | B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | done 2026-12-04 |
 | B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | done 2026-12-04 |
-| B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | todo |
-| B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | done |
+| B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | done 2026-12-04 (starting hours; import split out as B39) |
+| B39 | RoadReady import: needs-decision. No RoadReady export format could be confirmed (public sources only describe a printable or emailed log, no columns or CSV). Recommendation: Nick exports a RoadReady log (CSV, PDF or the email) into `docs/`, then a session writes the parser from it; until then users type their RoadReady totals into Settings → Hours logged before ReadyToRoll (B18) | B18 | M | 2 | needs-decision |
+| B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | done 2026-12-04 |
 | B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | todo |
 | B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | todo |
 | B22 | Quick-add Day/Night chip shows the sun now, not over the backdated interval; recompute the preselection when the duration chip changes | quick-parent-milestones-5 | S | 1 | todo |
@@ -146,6 +147,19 @@ opens. The symlink test skips on Windows without symlink rights; old `/tmp/rtr_r
 unpinned `uses:` or a dropped host-key check.
 **Batch 2026-12-04 (B14-B16).** 344 tests pass on master (1 skipped: the symlink case). Deploy runs for the B14 and B15 merges went green
 (`gh run list`, 47341025351 and 47342838927); the B16 run 47343469917 was in progress when the ledger was written.
+**B17 (2026-12-04; commits 015dd60, cc6012a, merge abf26ec).** Map tiles get their own cache `rtr-tiles-v1`, capped at `TILE_MAX` 300 with FIFO
+eviction; the main cache is now `rtr-v7` and activate keeps both. Leaflet loads tiles with `crossOrigin:true`, so only readable 200s are cached:
+opaque tiles are served but never stored (Chrome counts each as ~7 MB of quota). Tests in `tests/service-worker.spec.js`.
+
+**B18 (2026-12-04; commit ad61678, merge dc66153).** Settings `#prior-card` takes hours (and night hours) logged before ReadyToRoll, stored as
+`settings.priorTotal`/`priorNight` (per device, `cleanPrior`: capped 999, night ≤ total). They count toward the goal, milestones, the certificate and the
+parent view (`parentSummary.prior`, two numbers only), not drive counts, averages or pace; the printed record says so. RoadReady import is B39.
+
+**B19 (2026-12-04; commit 09f51c3, merge 42696cf).** `thinRoute` rounds new drives at stop to 5 decimals (altitude and mph to 1) and drops fixes
+under `THIN_METERS` 5 m from the last kept one, first and last kept; distance is measured on the raw fixes first. Saved drives are never
+re-thinned (load, edit and sync leave them as they are). Tests in `tests/route-thin.spec.js`.
+**Batch 2026-12-04 (B17-B19).** 361 tests on master: 360 passed, 1 skipped (the symlink case). The push of all three merges deployed as run
+47346035632 (in progress when the ledger was written; `gh run list`).
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
