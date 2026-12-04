@@ -1,4 +1,4 @@
-// Real rtr-sync.php under `php -S`: CORS, blob put/get/delete, validation, size cap, rate limits, 12-month expiry sweep.
+// Real rtr-sync.php under `php -S`: CORS, blob put/get/delete, write keys, validation, size cap, rate limits, 12-month expiry sweep.
 const { test, expect, appRoot } = require('./helpers');
 const fs = require('fs');
 const os = require('os');
@@ -13,12 +13,17 @@ const PORT_BASE = Number(process.env.RTR_TEST_PORT || 4317) + 100;
 const ID1 = 'a'.repeat(32);
 const ID2 = 'b1'.repeat(32);
 const sealed = (ct = 'AAAA') => JSON.stringify({ v: 2, iv: 'iviviv', ct });
+// Write keys (X-Write-Key): every call sends KEY1 unless it passes { key } (null sends none)
+const KEY1 = 'c3'.repeat(32);
+const KEY2 = 'd4'.repeat(32);
+const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 
 let tmp, sysTmp, rlDir, dataDir, blobDir, proc, base, port;
 
-async function call(body, { origin, raw, method = 'POST' } = {}) {
+async function call(body, { origin, raw, method = 'POST', key = KEY1 } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (origin) headers.Origin = origin;
+  if (key !== null) headers['X-Write-Key'] = key;
   const r = await fetch(base + '/rtr-sync.php', {
     method, headers, body: method === 'GET' ? undefined : (raw !== undefined ? raw : JSON.stringify(body)),
   });
@@ -29,7 +34,9 @@ async function call(body, { origin, raw, method = 'POST' } = {}) {
 }
 const put = (id, blob, extra) => call({ action: 'put', id, blob }, extra);
 const resetRl = () => { if (fs.existsSync(rlDir)) for (const f of fs.readdirSync(rlDir)) fs.rmSync(path.join(rlDir, f), { force: true }); };
-const blobFiles = () => (fs.existsSync(blobDir) ? fs.readdirSync(blobDir) : []);
+const allFiles = () => (fs.existsSync(blobDir) ? fs.readdirSync(blobDir) : []);
+const blobFiles = () => allFiles().filter(f => !f.endsWith('.key'));   // blobs and revoked markers
+const keyFile = id => path.join(blobDir, id + '.key');
 
 test.beforeAll(async ({}, testInfo) => {
   test.skip(!hasPhp, 'php is not on PATH');
@@ -89,7 +96,7 @@ test('OPTIONS preflight returns 204 with method and header allowances; foreign p
   expect(r.text).toBe('');
   expect(r.headers.get('access-control-allow-origin')).toBe('https://metacrystal.com');
   expect(r.headers.get('access-control-allow-methods')).toBe('POST, OPTIONS');
-  expect(r.headers.get('access-control-allow-headers')).toBe('Content-Type');
+  expect(r.headers.get('access-control-allow-headers')).toBe('Content-Type, X-Write-Key');
   const bad = await call(null, { method: 'OPTIONS', origin: 'https://evil.example', raw: '' });
   expect(bad.status).toBe(403);
 });
@@ -133,6 +140,69 @@ test('a deleted parent id (32 hex) stays revoked; a deleted sync id (64 hex) can
   expect(blobFiles()).not.toContain(ID2 + '.revoked');
   expect((await put(ID2, sealed('sync again'))).json.ok).toBe(true);
   await call({ action: 'delete', id: ID2 });
+});
+
+// ── write keys (B20) ──
+test('write keys: a new blob needs one, its hash is stored, and from then on put and delete need the same key', async () => {
+  const none = await put(ID1, sealed('no key'), { key: null });
+  expect([none.status, none.json]).toEqual([403, { ok: false, error: 'Write key required' }]);
+  expect(allFiles()).toEqual([]);
+  for (const bad of ['C3'.repeat(32), 'c3'.repeat(31), 'c3'.repeat(33), 'zz'.repeat(32), KEY1 + ' x']) {
+    const r = await put(ID1, sealed(), { key: bad });
+    expect([r.status, r.json.error], bad).toEqual([400, 'Invalid write key']);
+  }
+  expect(allFiles()).toEqual([]);
+
+  expect((await put(ID1, sealed('mine'))).json.ok).toBe(true);
+  expect(fs.readFileSync(keyFile(ID1), 'utf8')).toBe(sha256(KEY1));
+  for (const key of [KEY2, null]) {
+    const r = await put(ID1, sealed('theirs'), { key });
+    expect([r.status, r.json], String(key)).toEqual([403, { ok: false, error: 'Forbidden' }]);
+    const d = await call({ action: 'delete', id: ID1 }, { key });
+    expect([d.status, d.json], String(key)).toEqual([403, { ok: false, error: 'Forbidden' }]);
+  }
+  expect(blobFiles()).toEqual([ID1 + '.blob']);                    // no revoked marker from a refused delete
+  expect((await call({ action: 'get', id: ID1 }, { key: null })).json.blob).toBe(sealed('mine'));   // get needs no key
+  expect((await put(ID1, sealed('mine again'))).json.ok).toBe(true);
+  expect((await call({ action: 'delete', id: ID1 })).json).toEqual({ ok: true });
+  expect(allFiles()).toEqual([ID1 + '.revoked']);                   // blob and key gone
+});
+
+test('write keys: a blob from before write keys takes a keyless put, and its first keyed put claims it', async () => {
+  fs.mkdirSync(blobDir, { recursive: true });
+  fs.writeFileSync(path.join(blobDir, ID2 + '.blob'), sealed('old'));
+  expect((await put(ID2, sealed('old client'), { key: null })).json.ok).toBe(true);   // an old cached app still syncs
+  expect(fs.existsSync(keyFile(ID2))).toBe(false);
+  expect((await put(ID2, sealed('new client'), { key: KEY2 })).json.ok).toBe(true);
+  expect(fs.readFileSync(keyFile(ID2), 'utf8')).toBe(sha256(KEY2));
+  expect((await put(ID2, sealed('old client'), { key: null })).status).toBe(403);
+  expect((await put(ID2, sealed('other key'), { key: KEY1 })).status).toBe(403);
+  expect((await call({ action: 'get', id: ID2 })).json.blob).toBe(sealed('new client'));
+  // a keyless old blob can still be deleted without a key (as before), which takes it off the server
+  fs.writeFileSync(path.join(blobDir, ID1 + '.blob'), sealed('old parent'));
+  expect((await call({ action: 'delete', id: ID1 }, { key: null })).json).toEqual({ ok: true });
+  expect(fs.existsSync(path.join(blobDir, ID1 + '.blob'))).toBe(false);
+  expect((await call({ action: 'delete', id: ID2 }, { key: KEY2 })).json).toEqual({ ok: true });
+  expect(allFiles()).toEqual([ID1 + '.revoked']);
+});
+
+test('write keys: a deleted sync id can be created again with a new key; a revoked parent id stays 410 for any key', async () => {
+  expect((await put(ID2, sealed('a'))).json.ok).toBe(true);
+  expect((await call({ action: 'delete', id: ID2 })).json.ok).toBe(true);
+  expect((await put(ID2, sealed('b'), { key: KEY2 })).json.ok).toBe(true);
+  expect(fs.readFileSync(keyFile(ID2), 'utf8')).toBe(sha256(KEY2));
+  await call({ action: 'delete', id: ID2 }, { key: KEY2 });
+  expect((await put(ID1, sealed('p'))).json.ok).toBe(true);
+  await call({ action: 'delete', id: ID1 });
+  for (const key of [KEY1, KEY2, null]) expect((await put(ID1, sealed('stale'), { key })).status, String(key)).toBe(410);
+  expect(allFiles()).toEqual([ID1 + '.revoked']);
+});
+
+test('write keys: a refused put does not count as a create or store a key', async () => {
+  for (let i = 0; i < 12; i++) expect((await put('e'.repeat(32), sealed(), { key: null })).status).toBe(403);
+  expect((await put('f'.repeat(32), sealed())).status).toBe(200);      // the create limit was not used up
+  expect(fs.existsSync(keyFile('e'.repeat(32)))).toBe(false);
+  await call({ action: 'delete', id: 'f'.repeat(32) });
 });
 
 test('get of a missing blob is 404; 64-char ids work and action is case-insensitive', async () => {
@@ -329,8 +399,9 @@ test('an old 2.2-only .htaccess is replaced with one that also denies on Apache 
 test('stored files hold exactly the blob and nothing else (no id, code, headers or metadata)', async () => {
   const blob = sealed('only-this');
   expect((await put(ID2, blob)).json.ok).toBe(true);
-  expect(blobFiles()).toEqual([ID2 + '.blob']);
+  expect(allFiles().sort()).toEqual([ID2 + '.blob', ID2 + '.key']);
   expect(fs.readFileSync(path.join(blobDir, ID2 + '.blob'), 'utf8')).toBe(blob);
+  expect(fs.readFileSync(keyFile(ID2), 'utf8')).toBe(sha256(KEY1));   // the key's hash, never the key
   expect(fs.readdirSync(dataDir).filter(f => f !== 'secret.blob' && !f.endsWith('.json') && !f.endsWith('.parent')).sort())
     .toEqual(['.htaccess', '.last-sweep', 'rl', 'v2']);
   await call({ action: 'delete', id: ID2 });
@@ -382,6 +453,19 @@ test('an old blob refreshed by a put survives the sweep', async () => {
   await call({ action: 'get', id: ID1 });
   expect(fs.existsSync(f)).toBe(true);
   await call({ action: 'delete', id });
+});
+
+test('a sweep removes the key of an expired blob and an orphan old key, and keeps the key of a live blob however old', async () => {
+  resetRl();
+  const dead = '7'.repeat(32), live = '8'.repeat(32), orphan = '9'.repeat(32), young = 'a1'.repeat(16);
+  mkBlob(dead + '.blob', 400); mkBlob(dead + '.key', 400);
+  mkBlob(live + '.blob', 10);  mkBlob(live + '.key', 400);
+  mkBlob(orphan + '.key', 400);
+  mkBlob(young + '.key', 5);                 // a key whose blob write failed moments ago is left for now
+  fs.rmSync(stamp(), { force: true });
+  await call({ action: 'get', id: ID1 });
+  expect(allFiles().sort()).toEqual([live + '.blob', live + '.key', young + '.key'].sort());
+  for (const f of allFiles()) fs.rmSync(path.join(blobDir, f));
 });
 
 test('a second sweep within a day does not run', async () => {

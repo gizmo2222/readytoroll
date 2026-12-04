@@ -9,10 +9,16 @@
 //     the parent link after "#", which browsers never send to a server
 // The server never sees a sync code, a key, or any drive data.
 //
-// Storage: rtr-sync-data/v2/{id}.blob (the data folder is denied to the web).
+// Write keys: put and delete also send X-Write-Key, 64 hex derived on the teen's devices
+// separately from the storage ID and the encryption key. The first keyed put stores its
+// SHA-256 next to the blob ({id}.key); from then on put and delete need the same key, so
+// knowing an ID (a parent token, say) is not enough to change or remove a blob. A blob
+// from before write keys takes a keyless put and gets its key on the first keyed one.
+//
+// Storage: rtr-sync-data/v2/{id}.blob, {id}.key (the data folder is denied to the web).
 // Rate-limit counters: rtr-sync-data/rl/ (private to this app, never the shared temp dir).
 //
-// Expiry: blobs (and revoked-link markers) not written for 12 months are deleted
+// Expiry: blobs (and revoked-link markers) not written for 12 months are deleted, with their keys,
 // by a sweep that runs at most once a day. A put refreshes the clock; a get does not.
 
 // ── CORS: only the app's own site may call this ──────────────────────────────
@@ -32,7 +38,7 @@ if ($sameHost || in_array($origin, $allowed_origins, true)) {
     exit;
 }
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, X-Write-Key');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -112,6 +118,34 @@ function blobPath($in) {
 function isParentId($in) { return strlen($in['id']) === 32; }   // blobPath() has validated it
 function revokedPath($in) { return BLOB_DIR . $in['id'] . '.revoked'; }
 
+// ── Write keys ───────────────────────────────────────────────────────────────
+function keyPath($in) { return BLOB_DIR . $in['id'] . '.key'; }   // blobPath() has validated the id
+// The X-Write-Key header: 64 lowercase hex, or null when the request sends none
+function writeKey() {
+    $k = $_SERVER['HTTP_X_WRITE_KEY'] ?? '';
+    if ($k === '') return null;
+    if (!is_string($k) || !preg_match('/^[0-9a-f]{64}$/D', $k)) err('Invalid write key');
+    return $k;
+}
+// A blob with a stored key needs the matching write key (403 otherwise). Returns whether one is stored.
+function checkWriteKey($in, $key) {
+    $kp = keyPath($in);
+    if (!file_exists($kp)) return false;                 // a blob from before write keys, or none yet
+    $h = @file_get_contents($kp);
+    if ($key === null || !is_string($h) || !hash_equals($h, hash('sha256', $key))) err('Forbidden', 403);
+    return true;
+}
+// Store the key's hash for a blob that has none. Only one request can create the file ('x'),
+// so if another got there first this one must match what it stored.
+function claimWriteKey($in, $key) {
+    $fh = @fopen(keyPath($in), 'x');
+    if (!$fh) { checkWriteKey($in, $key); return; }
+    $h = hash('sha256', $key);
+    $ok = fwrite($fh, $h) === strlen($h);
+    fclose($fh);
+    if (!$ok) { @unlink(keyPath($in)); err('Could not save', 500); }
+}
+
 // ── Expiry sweep: at most once a day, never fails the request ────────────────
 function sweepExpired() {
     $fh = @fopen(DATA_DIR . '.last-sweep', 'c+');
@@ -125,6 +159,11 @@ function sweepExpired() {
             $cut = time() - BLOB_TTL_DAYS * 86400;
             foreach ((array)@glob(BLOB_DIR . '*.{blob,revoked}', GLOB_BRACE) as $f) {
                 if (is_file($f) && @filemtime($f) < $cut) @unlink($f);
+            }
+            // A key goes with its blob: removed once the blob is gone and the key is past the TTL too
+            // (a key is never newer than its blob's last put, so a live blob always keeps its key)
+            foreach ((array)@glob(BLOB_DIR . '*.key') as $f) {
+                if (is_file($f) && @filemtime($f) < $cut && !file_exists(substr($f, 0, -4) . '.blob')) @unlink($f);
             }
         }
         @flock($fh, LOCK_UN);
@@ -164,10 +203,15 @@ switch ($action) {
             err('Invalid payload');
         }
         if (isParentId($in) && file_exists(revokedPath($in))) err('Revoked', 410);
-        if (!file_exists($path)) {                                // new blobs are rarer
+        $key   = writeKey();
+        $keyed = checkWriteKey($in, $key);                       // 403 when the stored key does not match
+        $isNew = !file_exists($path);
+        if (!$keyed && $key === null && $isNew) err('Write key required', 403);   // new blobs always get one
+        if ($isNew) {                                             // new blobs are rarer
             rateLimit('create', 10, 300);
             rateLimit('create', 500, 3600, true);             // and capped for the whole server
         }
+        if (!$keyed && $key !== null) claimWriteKey($in, $key);   // first keyed put: the key is stored now
         if (file_put_contents($path, $blob, LOCK_EX) !== strlen($blob)) err('Could not save', 500);
         respond(['ok' => true, 'updatedAt' => date('c')]);
 
@@ -175,10 +219,12 @@ switch ($action) {
     case 'delete':
         rateLimit('delete', 20, 60);
         $path = blobPath($in);
+        checkWriteKey($in, writeKey());                          // a keyed blob needs its key to be removed
         // A revoked parent link (32-hex random token) stays dead: an empty marker
         // stops a stale device from re-creating it with a later put
         if (isParentId($in)) @touch(revokedPath($in));
         if (file_exists($path)) @unlink($path);
+        @unlink(keyPath($in));
         respond(['ok' => true]);
 
     default:
