@@ -175,6 +175,33 @@ test('undo stamps the restored drive newer than before so it wins a sync merge',
   expect(stored.updatedAt.startsWith('2026-10-10')).toBe(true);
 });
 
+test('two deletes inside the undo window are both restored by one undo', async ({ page }) => {
+  await openHistory(page, { sessions: SESSIONS() });
+  await page.evaluate(() => deleteSession('h-day1'));
+  await page.clock.runFor(2000);
+  await page.evaluate(() => deleteSession('h-night1'));
+  await expect(page.locator('#toast')).toContainText('2 sessions deleted');
+  await page.clock.runFor(4000);   // 6 s after the first delete, 4 s after the second: still undoable
+  await expect(page.locator('#toast')).toHaveClass(/show/);
+  await page.locator('#toast button').click();
+  expect((await rowIds(page)).sort()).toEqual(['h-day1', 'h-day2', 'h-night1']);
+  expect(deletedIds(await read(page, 'rtr_deleted'))).toEqual([]);
+  await expect(page.locator('#toast')).toContainText('2 sessions restored');
+});
+
+test('after the undo window closes a new delete starts a fresh undo', async ({ page }) => {
+  await openHistory(page, { sessions: SESSIONS() });
+  await page.evaluate(() => deleteSession('h-day1'));
+  await page.clock.runFor(5200);
+  await page.evaluate(() => deleteSession('h-night1'));
+  await expect(page.locator('#toast')).toContainText('Session deleted');
+  await page.evaluate(() => undoDelete());
+  const ids = await rowIds(page);
+  expect(ids).toContain('h-night1');
+  expect(ids).not.toContain('h-day1');
+  expect(deletedIds(await read(page, 'rtr_deleted'))).toEqual(['h-day1']);
+});
+
 // A toast shown just before a delete must not hide the undo toast early; later toasts wait until the undo window ends.
 test('undo toast stays visible for 5 seconds after a delete that unlocks a milestone', async ({ page }) => {
   await openHistory(page, { sessions: SESSIONS() });
