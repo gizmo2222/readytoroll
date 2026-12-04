@@ -2923,7 +2923,7 @@ function routeSegments(route){
 const OSM_TILES='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 function initDriveMap(){
   driveMap=L.map('drive-map',{zoomControl:true,attributionControl:true});
-  L.tileLayer(OSM_TILES,{attribution:'© <a href="https://openstreetmap.org">OSM</a>'}).addTo(driveMap);
+  L.tileLayer(OSM_TILES,{attribution:'© <a href="https://openstreetmap.org">OSM</a>',crossOrigin:true}).addTo(driveMap);
   drivePolyline=L.polyline([],{color:'var(--accent)',weight:4,opacity:.85}).addTo(driveMap);
   driveSegs=activeSession?routeSegments(activeSession.route):[];
   if(activeSession&&activeSession.route.length>0){
@@ -3466,7 +3466,7 @@ function initDetailMap(s){
     return;
   }
   detailMap=L.map('detail-map',{zoomControl:false,attributionControl:false});
-  L.tileLayer(OSM_TILES).addTo(detailMap);
+  L.tileLayer(OSM_TILES,{crossOrigin:true}).addTo(detailMap);
   const latlngs=pts.map(p=>[p[0],p[1]]);
   const line=L.polyline(routeSegments(pts),{color:'var(--accent)',weight:4,opacity:.85}).addTo(detailMap);
   L.circleMarker(latlngs[0],{radius:8,color:'#fff',weight:2,fillColor:'#16a34a',fillOpacity:1}).addTo(detailMap);

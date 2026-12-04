@@ -6,7 +6,10 @@
 // else goes straight to the network untouched.
 'use strict';
 
-const CACHE = 'rtr-v6';   // v6: Leaflet loads with SRI, so old opaque copies must go
+const CACHE = 'rtr-v7';   // v7: map tiles moved to their own bounded cache; v6 held none
+// Map tiles live in a separate cache so they can be capped without touching the app files.
+const TILE_CACHE = 'rtr-tiles-v1';
+const TILE_MAX = 300;     // entries kept; oldest are evicted first
 const STATIC = [
   './readytoroll.html',
   './rtr-manifest.json',
@@ -19,7 +22,11 @@ const STATIC = [
 // Static assets that are safe to serve cache-first (versioned or rarely changing)
 function isCacheFirst(url) {
   if (url.origin === self.location.origin) return /\/rtr-(manifest\.json|icon-\d+\.svg)$/.test(url.pathname);
-  return url.hostname === 'unpkg.com' || url.hostname.endsWith('tile.openstreetmap.org');
+  return url.hostname === 'unpkg.com';
+}
+
+function isTile(url) {
+  return url.hostname === 'tile.openstreetmap.org' || url.hostname.endsWith('.tile.openstreetmap.org');
 }
 
 // ── Install: cache all static assets ──
@@ -33,11 +40,11 @@ self.addEventListener('install', e => {
   self.skipWaiting();
 });
 
-// ── Activate: clear old ReadyToRoll caches (and only ours) ──
+// ── Activate: clear old ReadyToRoll caches (only ours; keeps CACHE and TILE_CACHE) ──
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k.startsWith('rtr-') && k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('rtr-') && k !== CACHE && k !== TILE_CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -73,7 +80,34 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Leaflet, map tiles and our icons/manifest: cache-first
+  // Map tiles: cache-first in their own bounded cache. The page asks Leaflet for CORS tiles
+  // (crossOrigin), so a good tile is a readable 200. Opaque (no-cors) tiles are served but
+  // never cached: Chrome counts each one as ~7 MB of quota, so 300 would eat gigabytes.
+  // Eviction is FIFO by insertion order (cache.keys()); a hit is not re-ordered, which is
+  // good enough for a cap. Offline with no cached tile the fetch rejects and Leaflet
+  // shows its own empty tile.
+  if (isTile(url)) {
+    e.respondWith(
+      caches.open(TILE_CACHE).then(cache =>
+        cache.match(e.request).then(cached => {
+          if (cached) return cached;
+          return fetch(e.request).then(response => {
+            if (response.ok) {
+              const clone = response.clone();
+              cache.put(e.request, clone)
+                .then(() => cache.keys())
+                .then(keys => Promise.all(keys.slice(0, Math.max(0, keys.length - TILE_MAX)).map(k => cache.delete(k))))
+                .catch(() => {});   // a full or failing cache must not break the tile
+            }
+            return response;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // Leaflet and our icons/manifest: cache-first
   if (isCacheFirst(url)) {
     e.respondWith(
       caches.match(e.request).then(cached => {
