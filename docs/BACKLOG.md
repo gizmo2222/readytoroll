@@ -1,0 +1,80 @@
+# Backlog (shared ledger)
+
+Built 2026-12-04 from the Deferred list in `docs/overhaul-state.md`, the deferred rows of
+`docs/overhaul-findings.md`, the top ten in `docs/overhaul-summary.md` and the ranked features in
+`docs/research.md` section 5 (R*n* = its rank). Every `/backlog work` session reads this file first and
+writes it last. Work rows in order: the first `todo` row is next.
+
+Already done before this ledger, so not listed: the live-drive checkpoint (drive-history-1), Clear all
+clearing the cloud (detail-settings-4), the offline push retry (sync-4), the quota guards, the DST
+days-to-goal fix, the legacy v1 removal and 12-month blob expiry (9836c3f, which also makes sync-9 and
+the legacy clean-ups B-8 moot), the share double-tap, share bar cap and replay end (detail-settings-6/7/8),
+the toast queue (state-persist-9, quick-parent-milestones-4) and the history search focus (drive-history-7).
+
+Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
+
+| Id | Item | Source | Size | Value | Status |
+|---|---|---|---|---|---|
+| B1 | Weekly streak with one freeze per four weeks (`getWeekStreak`), shown on home; keep the daily streak for its milestone | R5, research 5.1 | S | 3 | todo |
+| B2 | Home pace and projected finish ("At 3.2 h a week you finish around 14 Mar"; on track vs need X h/wk against `goalDate`) in place of the tiles that repeat the ring's "left" numbers | R4, research 4, review 6/27/36/45/48 | S | 3 | todo |
+| B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | todo |
+| B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | todo |
+| B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | todo |
+| B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | todo |
+| B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | todo |
+| B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | todo |
+| B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | todo |
+| B10 | Forgotten-start backfill ("I started 20 minutes ago") and GPS gaps drawn as gaps, not straight lines | R7 | S | 2 | todo |
+| B11 | Road-type and instructor tags (highway, city, rural, parking; professional lesson) in `TAG_LABELS` and the entry forms | R8 | S | 2 | todo |
+| B12 | Reminders without a server: an `.ics` download of weekly drive slots, plus an in-app nudge on open that backs off after a few ignored | R9 | S | 2 | todo |
+| B13 | Share card trim: drop the first and last stretch of the route, optional home radius | R11 | S | 2 | todo |
+| B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | todo |
+| B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | todo |
+| B16 | Pin `actions/checkout` in `deploy.yml` to a commit SHA and switch SFTP from password to an SSH key secret. Question: Nick declined this at landing; strike it, or do it (it needs a new key secret Nick adds)? Recommendation: pin the SHA now (no secret needed), leave key auth until Nick adds the secret | platform-deploy-pin | S | 2 | needs-decision |
+| B17 | Bounded map-tile cache in the service worker (opaque `no-cors` tiles, a count or size cap with eviction), cache name bump | io-manual-sw-11 | M | 2 | todo |
+| B18 | Import from RoadReady (CSV, then PDF if feasible) plus a "starting hours" field for hours logged elsewhere; needs a sample RoadReady export | R6 | M | 2 | todo |
+| B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Question: may new drives be thinned at stop? Recommendation: round to 5 decimals and drop points under 5 m apart for new drives only, leave saved drives untouched | W2, sync-1 | M | 2 | needs-decision |
+| B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | todo |
+| B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | todo |
+| B22 | Quick-add Day/Night chip shows the sun now, not over the backdated interval; recompute the preselection when the duration chip changes | quick-parent-milestones-5 | S | 1 | todo |
+| B23 | Parent view prints "0.0 total left" when under 0.05 h remains | quick-parent-milestones-9 | S | 1 | todo |
+| B24 | Parent view shows no inclement-hours line, though the badge needs it | W3 leftover | S | 1 | todo |
+| B25 | Parent view works out Early Bird, streaks and weekly buckets in the parent's time zone; send each drive's local date and hour in `parentSummary` (no zone name, no location), allow-list test updated | quick-parent-milestones-3 | S | 1 | todo |
+| B26 | Placeholder when the map fails to load (detail and drive), and the desktop detail chart grid | review 4/5/39 | S | 1 | todo |
+| B27 | Nav labels are 9-10 px; raise to a readable size without breaking the 60 px nav | review 7 | S | 1 | todo |
+| B28 | Copy and layout polish: "In Progress" vs "Practicing", orphan swatches and cars in the wrapping grids, Data/Danger sections without a card, the weather icon wrapping apart from its temperature | review 44/50/51/52 | S | 1 | todo |
+| B29 | Late-night count (minutes after 11 pm) and an optional curfew warning | R13 | S | 1 | todo |
+| B30 | `frame-ancestors` response header and `rtr-sync-data/` out of the webroot. Question: both are hosting config on metacrystal.com; is an `.htaccess` header and a data path above the docroot acceptable there? Recommendation: add `Header set Content-Security-Policy "frame-ancestors 'none'"` scoped to `readytoroll.html` via `<Files>`, and leave the data folder where it is (it is already denied) | server-storage-in-webroot, phase 6 CSP | S | 1 | needs-decision |
+| B31 | Focus-restore helper for setters that re-render (theme, car, font size, filter), which also covers `renderSettings()` dropping unblurred typing | review 62, detail-settings-5 | M | 1 | todo |
+| B32 | Theme art: retro header colours, neon glow, thicker swatch ring, Dark swatch visible on midnight, car slider thumb | review 15/21/24/25/30 | M | 1 | todo |
+| B33 | Re-judge the 38 risky phase 5 clean-ups after the v1 removal (several are now moot, for example B-8 and B-15 `parentToken`), apply the safe ones with tests | phase 5 risky | M | 1 | todo |
+| B34 | Post-drive reflection, a parent-teen agreement and lesson plans (encrypted blob only) | R15 | M | 1 | todo |
+| B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | todo |
+| B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | todo |
+| B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo |
+
+## How the L items split
+
+**B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
+and a print test, with Ohio BMV 5791 as the first form (fields, signature and notary block). (2) California
+and Virginia. (3) Texas, Minnesota (its own template only), Indiana and Florida. Each step checks the
+layout against the state's public PDF and adds a source line to `docs/state-requirements.md`.
+
+**B20 Write keys.** (1) Server: `rtr-sync.php` accepts an optional write key per blob, stored as a hash next
+to the blob on first put, and requires it once set; tests in `sync-server.spec.js`. (2) Client: derive the
+write key from the sync code in `deriveSyncKeys`, send it in a header, and move the parent token from
+`?parent=` to the fragment or a header. (3) Migration: existing blobs get a key on their next put; deploy
+note.
+
+**B21 Inline handlers.** (1) A delegated `data-action` dispatcher and the static markup handlers (nav,
+modals, onboarding). (2) Handlers in rendered views (home, history, skills, settings, detail). (3) The print
+window, then drop `'unsafe-inline'` from `script-src` and prove it with the CSP console check in
+`sanitize.spec.js` and the screenshot audit.
+
+**B36 Teen profiles.** (1) Storage keyed by profile id with a migration of the current keys into a
+default profile. (2) A profile switcher and per-profile settings. (3) Sync: a code per profile, so each
+profile seals with its own keys.
+
+**B37 Parent approval.** (1) Design: what the parent signs (drive id and hash) and how a read-only link
+gets a narrow write path without becoming a write capability for the blob (depends on B20). (2) Server
+endpoint for approvals. (3) Teen-side display and the approval badge.
