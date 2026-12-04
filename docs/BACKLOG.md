@@ -26,7 +26,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B1 | Weekly streak with one freeze per four weeks (`getWeekStreak`), shown on home; keep the daily streak for its milestone | R5, research 5.1 | S | 3 | done 2026-12-04 |
 | B2 | Home pace and projected finish ("At 3.2 h a week you finish around 14 Mar"; on track vs need X h/wk against `goalDate`) in place of the tiles that repeat the ring's "left" numbers | R4, research 4, review 6/27/36/45/48 | S | 3 | done 2026-12-04 |
 | B3 | Before-first-drive home panel: Start, Quick add, Add past drives, plus the state goal in one sentence with the handbook link; hide zero tiles | research 4 | S | 3 | done 2026-12-04 |
-| B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | todo |
+| B4 | Backup-health line on home: "Synced 2 h ago" or "Last export 23 days ago" (device-only `lastExportAt`) | R10, research 4 | S | 3 | done 2026-12-04 |
 | B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | todo |
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | todo |
 | B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | todo |
@@ -75,6 +75,10 @@ date (no new setting); the dashboard `goalCard` is unchanged. Tests in `tests/en
 **B3 (2026-12-04, fc18201).** With no drives and none in progress, home shows only `#first-run` (`firstRunHTML`):
 the goal in a sentence (`goalSentence`), Start / Quick add / Add past drives, the handbook link, car line and tip.
 B6 (`nightOffsetMin`) should update the "Night hours start at sunset" wording in `goalSentence`. Tests in `tests/home-drive.spec.js`.
+
+**B4 (2026-12-04, c007c3b, merge 24ac3f9).** `backupLineHTML` (`#backup-line`, home only, not the first-run panel) says
+"Synced 2 h ago" / "Changes waiting to sync" when sync is on, else "Last export 23 days ago" or "Not backed up yet"; stale
+(amber, "Back up now", opens Settings) after 14 days. New device-only `syncedAt` and `lastExportAt` (JSON export only). B9/B12 can reuse `fmtAgo`.
 
 ## How the L items split
 
