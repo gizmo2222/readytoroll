@@ -45,7 +45,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B39 | RoadReady import: needs-decision. No RoadReady export format could be confirmed (public sources only describe a printable or emailed log, no columns or CSV). Recommendation: Nick exports a RoadReady log (CSV, PDF or the email) into `docs/`, then a session writes the parser from it; until then users type their RoadReady totals into Settings → Hours logged before ReadyToRoll (B18) | B18 | M | 2 | needs-decision |
 | B19 | Route size: routes are not rounded or thinned, so long histories grow toward the 2.9 MB sync cap. Decided: for new drives only, at stop, round points to 5 decimals and drop points under 5 m from the last kept one (always keep first and last); saved drives stay untouched | W2, sync-1 | M | 2 | done 2026-12-04 |
 | B20 | Write keys separate from blob ids: put and delete need a key derived from the code, the parent id stops being a write capability, and the parent token leaves the query string | server-id-is-write-capability, crypto-4 | L | 2 | done |
-| B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | todo |
+| B21 | Move the 104 inline `on*=` handlers to listeners so the CSP can drop `'unsafe-inline'` for scripts | phase 6 CSP | L | 2 | done 2026-12-04 |
 | B22 | Quick-add Day/Night chip shows the sun now, not over the backdated interval; recompute the preselection when the duration chip changes | quick-parent-milestones-5 | S | 1 | todo |
 | B23 | Parent view prints "0.0 total left" when under 0.05 h remains | quick-parent-milestones-9 | S | 1 | todo |
 | B24 | Parent view shows no inclement-hours line, though the badge needs it | W3 leftover | S | 1 | todo |
@@ -166,6 +166,12 @@ re-thinned (load, edit and sync leave them as they are). Tests in `tests/route-t
 Keyless legacy blobs take one more keyless put and are keyed on the next keyed one (README deploy note). Parent links are `#p=token&k=key`; a link-only
 parent gets 403. Done directly, not by workers, so the auth code was read line by line; server and client ship in one push. B37 builds on it.
 **Batch 2026-12-04 (B20, three steps).** 372 tests on master: 371 passed, 1 skipped (the symlink case).
+**B21 (2026-12-04; step 1 28e145b/merge bce534b, step 2 4a1572c/merge c7fa234, step 3 1d3f0ba/merge d12b299).** No inline `on*=` handlers remain: markup carries
+`data-click`/`data-change`/`data-input`/`data-toggle` looked up in the `ACTIONS` allow-list. `script-src` drops `'unsafe-inline'` for a `'sha256-…'` hash of the inline
+script, kept by `node tools/csp-hash.js` (deploy runs `--check`; `tests/mutate.js` rehashes mutants). The version now lives in `<meta name="rtr-version">` so the
+deploy stamp leaves the hash alone; the print window has no script (it inherits the CSP), the opener calls `print()`. `style-src` keeps `'unsafe-inline'`.
+**Batch 2026-12-04 (B21, three steps).** 384 tests: 382 passed, 1 skipped (symlink), 1 flaky. `tests/sync-import.spec.js` fails about one run in 70
+(different two-device tests each time) on master before B21 as well; not caused by B21, worth a look. Screenshot audit (phone, 7 themes, 14 screens): no CSP errors.
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
