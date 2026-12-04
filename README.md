@@ -107,18 +107,24 @@ Use **Export → JSON** to back up your data or move it to another device. The e
 
 How the encryption works (all in the browser, with WebCrypto):
 
-| | Storage ID sent to the server | Encryption key (AES-256-GCM) |
-|---|---|---|
-| **Sync** (teen's devices) | First half of PBKDF2-SHA256(sync code, 310,000 rounds) | Second half of the same derivation — never sent anywhere |
-| **Parent link** | Random 128-bit token (`?parent=…`) | Random 256-bit key after `#k=` in the link — browsers never send the `#` part to a server |
+| | Storage ID sent to the server | Encryption key (AES-256-GCM) | Write key (`X-Write-Key` on put and delete) |
+|---|---|---|---|
+| **Sync** (teen's devices) | First half of PBKDF2-SHA256(sync code, 310,000 rounds) | Second half of the same derivation — never sent anywhere | HMAC-SHA256(write secret, storage ID); the write secret is HKDF-SHA256 over the whole derivation, label `readytoroll/sync/v2/write` |
+| **Parent link** | Random 128-bit token (`#p=…` in the link) | Random 256-bit key (`&k=…` in the link) — browsers never send the `#` part to a server | HMAC-SHA256(write secret, token): only the teen's devices can make it |
+
+The server keeps the SHA-256 of a blob's write key next to it (`{id}.key`) from its first keyed `put`, and from then on refuses a `put` or `delete` without the same key (403). So a storage ID alone, such as the parent token in a shared link, can read a blob but not change or remove it. A new blob must come with a key. Links made before write keys (`?parent=…#k=…`) still open.
 
 The sync code is generated on the device, so the server never sees it, and the file names on the server reveal nothing about it. Each sync blob holds the full drives and the parent link details (so every device can keep the parent summary up to date); each parent blob holds only the summary.
 
 **If the sync code is lost, the cloud copy can't be recovered** — there's no reset, by design. Each device keeps its own full copy, and **Export → JSON** is the backup.
 
+### Write-key migration (deploy note)
+
+Blobs stored before write keys have no `{id}.key`. Such a blob still takes a keyless `put`, so a device on an old cached build keeps syncing, and the first `put` from an updated device stores its key. From then on the old build gets 403 on push until it reloads; the app's HTML is network-first, so the next online load fixes it. If a parent token leaked before its blob was keyed and someone claims it first, the teen's device gets 403 on the parent push, drops that link and makes a new one when asked. The server and the app ship together in one push to `master`.
+
 ### Expiry
 
-Blobs (and revoked-link markers) not written for 12 months (`BLOB_TTL_DAYS`) are deleted. A sweep runs at most once a day, guarded by `rtr-sync-data/.last-sweep`; a `put` refreshes a blob's age, a `get` does not. The drives on the device are never touched.
+Blobs (and revoked-link markers) not written for 12 months (`BLOB_TTL_DAYS`) are deleted, with their write keys. A sweep runs at most once a day, guarded by `rtr-sync-data/.last-sweep`; a `put` refreshes a blob's age, a `get` does not. The drives on the device are never touched.
 
 ### Old 8-character codes
 

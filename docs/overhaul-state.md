@@ -22,7 +22,7 @@ Rules that apply to every phase: do not push, merge or open a PR; the full suite
 
 - Phase 6 (front end?): **yes**. The whole product is a browser PWA (`readytoroll.html`); run it with
   `python -m http.server 3000` or the Playwright server in `tests/serve.js` and screenshot the five views
-  plus the modals and the parent view (`?parent=<token>#k=<key>`).
+  plus the modals and the parent view (`#p=<token>&k=<key>`; old `?parent=<token>#k=<key>` links still open).
 - Phase 7 (simulation or game?): **no**. It is a logging tool with gamified progress (milestones, streaks,
   confetti) but no simulation, scenarios or balance to tune. Skip.
 - Phase 8 (a product with competitors?): **yes**. Competing driving-log apps exist (RoadReady, DriversEd
