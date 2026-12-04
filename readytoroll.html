@@ -313,6 +313,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .pace-card .pace-lbl{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px}
 .pace-card .pace-main{font-size:.95rem;line-height:1.35}
 .pace-card .pace-goal{font-size:.8rem;font-weight:600;margin-top:6px}
+.backup-line{display:block;width:100%;min-height:44px;margin:6px 0 4px;padding:10px 12px;background:none;border:1px solid var(--border);border-radius:10px;color:var(--muted);font:inherit;font-size:.78rem;text-align:left;cursor:pointer}
+.backup-line.stale{color:var(--amber-ink);background:var(--amber-lt);border-color:transparent}
 /* Nav active top-bar */
 .nav-btn::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:3px;background:var(--accent);border-radius:0 0 3px 3px;transition:width .2s}
 .nav-btn.active::after{width:28px}
@@ -1498,7 +1500,7 @@ function adoptParent(data) {
   return false;
 }
 function applyRemote(data) { mergeSyncData(data); adoptParent(data); }   // a parent link made or revoked on another device, newest wins
-function markSynced(d) { syncStatus = 'ok'; syncLastAt = d.updatedAt || new Date().toISOString(); }
+function markSynced(d) { syncStatus = 'ok'; syncLastAt = d.updatedAt || new Date().toISOString(); settings.syncedAt = Date.now(); saveSettings(); }
 function setParent(p) {
   settings.parent = p; settings.parentAt = Math.max(Date.now(), (settings.parentAt || 0) + 1); saveSettings();
 }
@@ -1572,6 +1574,8 @@ function scheduleSyncPush(){
 }
 
 function updateSyncUI(){
+  const bl=document.getElementById('backup-line');
+  if(bl)bl.outerHTML=backupLineHTML();
   const dot=document.getElementById('sync-status-dot');
   const txt=document.getElementById('sync-status-txt');
   if(!dot||!txt)return;
@@ -1590,7 +1594,7 @@ function syncLabels(){
 
 async function disconnectSync(){
   if(!confirm('Stop syncing on this device? Your encrypted backup stays on the server for your other devices.'))return;
-  settings.syncCode='';settings.parentToken='';settings.parent=null;settings.parentAt=0;delete settings.syncDirty;saveSettings();syncStatus='off';syncKeys=null;
+  settings.syncCode='';settings.parentToken='';settings.parent=null;settings.parentAt=0;delete settings.syncDirty;delete settings.syncedAt;saveSettings();syncStatus='off';syncKeys=null;
   renderSettings();toast('Sync disconnected');
 }
 
@@ -2171,6 +2175,7 @@ function renderHome(){
         <button class="btn-outline" onclick="openManualModal()" style="flex:1;padding:12px;font-size:.88rem">📝 Manual</button>
       </div>
     `:`<button class="btn-big btn-stop" onclick="navigate('drive')" style="width:100%;margin-top:4px">Go to Live Drive →</button>`}
+    ${backupLineHTML()}
     ${tipHTML}
   `;
   animateRing(document.getElementById('home-content'));
@@ -2329,6 +2334,29 @@ function paceCardHTML(p){
       :`<div class="pace-goal" style="color:var(--amber-ink)">Need ${p.goal.need.toFixed(1)} h a week to finish by ${when}</div>`;
   }
   return`<div class="card pace-card" id="pace-card"><div class="pace-lbl">Your pace</div><div class="pace-main">${main}</div>${goal}</div>`;
+}
+// "2 h ago" from a past timestamp (ms); a clock that ran backwards reads "just now"
+function fmtAgo(at,now=Date.now()){
+  const min=Math.max(0,Math.floor((now-at)/60000));
+  if(min<1)return'just now';
+  if(min<60)return min+' min ago';
+  const h=Math.floor(min/60);if(h<24)return h+' h ago';
+  const d=Math.floor(h/24);return d===1?'1 day ago':d+' days ago';
+}
+// Backup health on home: when this device last synced, or when it last exported a JSON backup (both device-only)
+const BACKUP_STALE_DAYS=14;
+function backupLineHTML(now=Date.now()){
+  let icon,text,stale=false;
+  if(settings.syncCode){
+    icon='☁️';
+    text=settings.syncDirty?'Changes waiting to sync'+(settings.syncedAt?' · last synced '+fmtAgo(settings.syncedAt,now):'')
+      :settings.syncedAt?'Synced '+fmtAgo(settings.syncedAt,now):'Sync is on · not synced yet';
+    stale=!!settings.syncDirty&&(!settings.syncedAt||now-settings.syncedAt>=BACKUP_STALE_DAYS*864e5);
+  }else if(settings.lastExportAt){
+    icon='💾';text='Last export '+fmtAgo(settings.lastExportAt,now);
+    stale=now-settings.lastExportAt>=BACKUP_STALE_DAYS*864e5;
+  }else{icon='💾';text='Not backed up yet';stale=true;}
+  return`<button class="backup-line${stale?' stale':''}" id="backup-line" onclick="navigate('settings')"><span aria-hidden="true">${icon}</span> ${esc(text)}${stale?' · <strong>Back up now</strong>':''}</button>`;
 }
 function goalCard(reqs,totals){
   if(!settings.goalDate)return'';
@@ -3378,13 +3406,14 @@ async function clearAllData(){
 // EXPORT / IMPORT / PRINT
 // ═══════════════════════════════════════════════════
 // Sync secrets stay on the device: an export file can be emailed or uploaded anywhere
-const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty'];
+const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt'];
 function exportPayload(){
   const s={...settings};for(const k of DEVICE_ONLY_SETTINGS)delete s[k];
   return{settings:s,sessions,skills:skillsData,deleted:tombstoneList(),exported:new Date().toISOString()};
 }
 function exportJSON(){
   download('ReadyToRoll.json',JSON.stringify(exportPayload(),null,2),'application/json');
+  settings.lastExportAt=Date.now();saveSettings();
 }
 
 // Normalise one imported or synced session, or return null if it can't be counted.
