@@ -2384,6 +2384,7 @@ function renderHome(){
       </div>
     </div>
     ${homeNudgeHTML()}
+    ${certCardHTML(reqs,totals)}
     ${paceHTML}
     ${!activeSession?`
       <button class="btn-big btn-start" onclick="startDrive()" style="width:100%;margin-bottom:10px;padding:18px;font-size:1.05rem">🚗 Start Drive</button>
@@ -2465,6 +2466,7 @@ function renderDashboard(){
       </div>`:''}
     </div>
     ${goalCard(reqs,totals)}
+    ${certCardHTML(reqs,totals)}
     ${stateRulesHTML(reqs,totals)}
     ${personalRecordsHTML()}
     <div class="section-title">Milestones</div>
@@ -3607,29 +3609,9 @@ async function shareSession(){
   ctx.fillText('Logged with ReadyToRoll',PAD,H-14);
 
   // Convert to blob then share or download
-  canvas.toBlob(blob=>(async()=>{
-    const filename=`drive-${fmtDate(s.startTime).replace(/[^a-z0-9]/gi,'-')}.png`;
-    const file=new File([blob],filename,{type:'image/png'});
-    const shareText=`Just logged ${fmtDur(s.duration)} of supervised driving!${pct!==null?' '+pct+'% of my goal.':''} 🚗`;
-
-    // Try native share with image file (iOS/Android)
-    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-      try{
-        await navigator.share({files:[file],title:'My Drive — ReadyToRoll',text:shareText});
-        return;
-      }catch(e){if(e.name==='AbortError')return;} // user cancelled — do nothing
-    }
-    // Try native share with text only (some Android browsers)
-    if(navigator.share){
-      try{await navigator.share({title:'ReadyToRoll',text:shareText});return;}
-      catch(e){if(e.name==='AbortError')return;}
-    }
-    // Fallback: download the image
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download=filename;a.click();
-    URL.revokeObjectURL(url);
-    toast('Drive card saved to downloads');
-  })().catch(()=>{}).finally(()=>{shareBusy=false;}),'image/png');
+  canvas.toBlob(blob=>shareOrSave(blob,`drive-${fmtDate(s.startTime).replace(/[^a-z0-9]/gi,'-')}.png`,'My Drive — ReadyToRoll',
+    `Just logged ${fmtDur(s.duration)} of supervised driving!${pct!==null?' '+pct+'% of my goal.':''} 🚗`,'Drive card saved to downloads')
+    .catch(()=>{}).finally(()=>{shareBusy=false;}),'image/png');
 }
 
 function closeModal(){
@@ -3745,6 +3727,9 @@ function renderSettings(){
     </div>
     ${FORMS[settings.state]?`<div class="btn-row" style="margin-top:10px">
       <button class="btn-outline" id="print-form-btn" onclick="printLog('form')">${esc(FORMS[settings.state].button)}</button>
+    </div>`:''}
+    ${progressLeft(getReqs(),getTotals()).allMet?`<div class="btn-row" style="margin-top:10px">
+      <button class="btn-outline" id="print-cert-btn" onclick="printLog('certificate')">🎓 Print certificate</button>
     </div>`:''}
     <div class="section-title">⚠️ Danger Zone</div>
     <div class="btn-row"><button class="btn-danger" onclick="clearAllData()">Clear All Data</button></div>
@@ -4196,6 +4181,109 @@ function genericLogHTML(){
   </div>`;
 }
 
+// ═══ Completion certificate (B14) ═══
+// Totals only: names, state, hours, drive count, miles and dates. Never a route, place, supervisor, licence or note.
+function certStats(){
+  const reqs=getReqs(),totals=getTotals();
+  if(!progressLeft(reqs,totals).allMet)return null;
+  const sorted=sessions.filter(s=>s.startTime).slice().sort((a,b)=>new Date(a.startTime)-new Date(b.startTime));
+  // Prefix totals only grow, so binary-search the drive that first met every requirement
+  let lo=0,hi=sorted.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(progressLeft(reqs,computeTotals(sorted.slice(0,mid+1))).allMet)hi=mid;else lo=mid+1;}
+  const metAt=sorted[lo]?sorted[lo].endTime||sorted[lo].startTime:null;
+  return{driver:settings.driverName||'',stateName:reqs.stateName,reqs,
+    totalHours:totals.totalHours,nightHours:totals.nightHours,inclementHours:totals.inclementHours,
+    drives:totals.sessions,miles:totals.distMi,first:sorted[0]?sorted[0].startTime:null,metAt,
+    skills:SKILLS.filter(s=>skillsData[s.id]?.status==='mastered').length};
+}
+function certDate(iso){return iso?new Date(iso).toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'}):'';}
+function certRows(c){
+  return[
+    ['Total hours',c.totalHours.toFixed(1)+(c.reqs.total?' of '+c.reqs.total+' required':'')],
+    c.reqs.night>0||c.nightHours>0?['Night hours',c.nightHours.toFixed(1)+(c.reqs.night?' of '+c.reqs.night+' required':'')]:null,
+    c.reqs.inclement>0?['Bad-weather hours',c.inclementHours.toFixed(1)+' of '+c.reqs.inclement+' required']:null,
+    ['Drives',String(c.drives)],
+    c.miles>0?['Miles',c.miles.toFixed(0)]:null,
+    c.skills?['Skills mastered',c.skills+' of '+SKILLS.length]:null,
+  ].filter(Boolean);
+}
+function certificateHTML(){
+  const c=certStats();
+  if(!c)return'<h1>Not finished yet</h1><p>The certificate unlocks once every hour requirement for your state is met.</p>';
+  return`<div class="cert">
+  <div class="cert-kicker">ReadyToRoll</div>
+  <h1 class="cert-title">Certificate of Completion</h1>
+  <p class="cert-sub">Supervised driving practice</p>
+  <p class="cert-line">This certifies that</p>
+  <div class="cert-name">${esc(c.driver||'_____________________')}</div>
+  <p class="cert-line">completed the supervised driving hours for <strong>${esc(c.stateName)}</strong>${c.metAt?` on <strong>${certDate(c.metAt)}</strong>`:''}.</p>
+  <table class="cert-table"><tbody>${certRows(c).map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+  ${c.first?`<p class="cert-line">Practice from ${certDate(c.first)} to ${certDate(c.metAt)}.</p>`:''}
+  <div class="sig"><div class="sig-line">Driver</div><div class="sig-line">Parent or guardian</div><div class="sig-line">Date</div></div>
+  <p class="form-note">A keepsake from ReadyToRoll, not an official state form. Your state may need its own log or certificate.</p>
+</div>`;
+}
+const CERT_CSS=`@page{size:landscape;margin:12mm}.cert{border:6px double #1e3a8a;padding:28px 40px;text-align:center;max-width:900px;margin:0 auto}`+
+  `.cert-kicker{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#1e3a8a;font-weight:700}.cert-title{font-size:30px;margin:6px 0 0;font-family:Georgia,serif}`+
+  `.cert-sub{margin:2px 0 18px;color:#444;font-size:13px}.cert-line{font-size:13px;margin:8px 0}.cert-name{font-size:28px;font-family:Georgia,serif;border-bottom:1px solid #000;display:inline-block;min-width:60%;padding:4px 12px;margin:4px 0 8px}`+
+  `.cert-table{width:auto;margin:14px auto}.cert-table th{background:none;text-align:right;font-size:11px;padding:4px 12px}.cert-table td{text-align:left;font-size:14px;font-weight:700;border:none;padding:4px 12px}.cert .sig{text-align:left}`;
+
+// Share a PNG through the share sheet; fall back to text sharing, then to a download. AbortError means the user said no.
+async function shareOrSave(blob,filename,title,text,savedMsg){
+  const file=new File([blob],filename,{type:'image/png'});
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title,text});return;}
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  if(navigator.share){
+    try{await navigator.share({title:'ReadyToRoll',text});return;}
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;a.click();
+  URL.revokeObjectURL(url);
+  toast(savedMsg);
+}
+let certBusy=false;
+function shareCertificate(){
+  const c=certStats();
+  if(!c){toast('Finish your hours to unlock the certificate');return;}
+  if(certBusy)return;
+  certBusy=true;
+  const W=900,H=600;
+  const accentHex=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#2563eb';
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d'),F='-apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle=accentHex;ctx.lineWidth=6;ctx.strokeRect(18,18,W-36,H-36);
+  ctx.textAlign='center';
+  ctx.fillStyle=accentHex;ctx.font='bold 18px '+F;ctx.fillText('READYTOROLL',W/2,72);
+  ctx.fillStyle='#f1f5f9';ctx.font='bold 40px Georgia,serif';ctx.fillText('Certificate of Completion',W/2,124);
+  ctx.fillStyle='#94a3b8';ctx.font='16px '+F;ctx.fillText('Supervised driving practice · '+c.stateName,W/2,156);
+  ctx.fillStyle='#f1f5f9';ctx.font='bold 34px Georgia,serif';ctx.fillText(c.driver||'Driver',W/2,222);
+  const rows=certRows(c).slice(0,4);
+  const colW=(W-120)/rows.length;
+  rows.forEach(([k,v],i)=>{
+    const cx=60+colW*i+colW/2,[big,...rest]=v.split(' ');
+    ctx.fillStyle='#f1f5f9';ctx.font='bold 44px '+F;ctx.fillText(big,cx,330);
+    ctx.fillStyle='#94a3b8';ctx.font='14px '+F;ctx.fillText(k.toUpperCase(),cx,360);
+    if(rest.length){ctx.fillStyle='#64748b';ctx.font='13px '+F;ctx.fillText(rest.join(' '),cx,382);}
+  });
+  if(c.metAt){ctx.fillStyle='#cbd5e1';ctx.font='17px '+F;ctx.fillText('Completed '+certDate(c.metAt),W/2,452);}
+  ctx.fillStyle='#475569';ctx.font='13px '+F;ctx.fillText('Logged with ReadyToRoll · not an official state form',W/2,H-48);
+  canvas.toBlob(blob=>shareOrSave(blob,'ReadyToRoll-certificate.png','My ReadyToRoll certificate',
+    `I finished my supervised driving hours: ${c.totalHours.toFixed(1)} h${c.reqs.night>0?', '+c.nightHours.toFixed(1)+' at night':''}! 🎓🚗`,
+    'Certificate saved to downloads').catch(()=>{}).finally(()=>{certBusy=false;}),'image/png');
+}
+function certCardHTML(reqs,totals){
+  if(!progressLeft(reqs,totals).allMet)return'';
+  return`<div class="card cert-card" id="cert-card">
+    <div style="font-weight:800;font-size:1rem">🎓 You finished your hours!</div>
+    <div style="font-size:.8rem;color:var(--muted);margin:4px 0 10px">Your certificate shows totals only: no routes, places or supervisors.</div>
+    <div class="btn-row"><button class="btn-outline" onclick="printLog('certificate')">🖨️ Print certificate</button><button class="btn-outline" onclick="shareCertificate()">📤 Share</button></div>
+  </div>`;
+}
+
 const PRINT_CSS=`body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1{font-size:18px;margin-bottom:4px}h2{font-size:13px;margin:20px 0 8px;border-bottom:1px solid #ccc;padding-bottom:4px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th{background:#f1f5f9;text-align:left;padding:5px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.5px}td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:11px}.sig{margin-top:32px;display:flex;gap:40px}.sig-line{flex:1;border-top:1px solid #000;padding-top:4px;font-size:10px}`+
   `.form-table th,.form-table td{border:1px solid #000;text-transform:none;letter-spacing:0}.form-table thead{display:table-header-group}.form-table tr{break-inside:avoid}.num{text-align:right}.form-sub{margin-top:0;color:#333}`+
   `.ff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 20px;margin:16px 0}.ff-line{border-bottom:1px solid #000;min-height:16px;font-size:12px}.ff-label{font-size:9px;text-transform:uppercase;letter-spacing:.4px;color:#333;padding-top:2px}`+
@@ -4203,13 +4291,13 @@ const PRINT_CSS=`body{font-family:Arial,sans-serif;font-size:11px;margin:24px}h1
   `.form-note{margin-top:24px;font-size:9px;color:#444}.form-warn{border-left:3px solid #b45309;padding:4px 8px;background:#fef3c7}.page-break{break-before:page}.ff-grid.legend{grid-template-columns:repeat(4,1fr);font-size:10px;line-height:1.4}.ck{margin:4px 0;font-size:11px}@media print{button{display:none}}`;
 
 function printLog(mode){
-  const form=mode==='form'?FORMS[settings.state]:null;
+  const form=mode==='form'?FORMS[settings.state]:null,cert=mode==='certificate';
   const w=window.open('','_blank');
   if(!w){toast('Allow pop-ups to print, or use Export');return;}
-  const title=form?`${form.code} — ${esc(settings.driverName||'Driver')}`:`ReadyToRoll — ${esc(settings.driverName||'Driver')}`;
-  const body=form?form.render(form)+formNote(form):genericLogHTML();
+  const title=form?`${form.code} — ${esc(settings.driverName||'Driver')}`:`ReadyToRoll${cert?' certificate':''} — ${esc(settings.driverName||'Driver')}`;
+  const body=form?form.render(form)+formNote(form):cert?certificateHTML():genericLogHTML();
   w.document.write(`<!DOCTYPE html><html><head><title>${title}</title>
-  <style>${PRINT_CSS}</style>
+  <style>${PRINT_CSS}${cert?CERT_CSS:''}</style>
   </head><body>
   ${body}
   <script>window.print();<\/script></body></html>`);
