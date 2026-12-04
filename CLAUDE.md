@@ -125,7 +125,7 @@ open the range you need.
 | Weekly chart and navigation | 1998–2084 | `weeklyChartHTML` 2000, `navigate` 2050, swipe handlers 2072 |
 | Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
 | Skills view | 2343–2419 | `renderSkills` 2345, `toggleTip` 2384, `setSkill` 2390, `suggestSkill` 2406 |
-| Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 |
+| Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 (thins the route with `thinRoute`, next to `routeSegments`, after computing the distance) |
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
 | Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161 (also `#prior-card`: `#s-prior-total`/`#s-prior-night`), accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
@@ -150,6 +150,7 @@ open the range you need.
 | `tests/importexport.spec.js` | 78 | JSON/CSV export and import, secrets kept out |
 | `tests/sync.spec.js` | 101 | No plaintext on the wire, parent allow-list, two-device merges |
 | `tests/drive-lifecycle.spec.js` | 112 | Start/stop races, GPS errors, geocode after save |
+| `tests/route-thin.spec.js` | 70 | `thinRoute`: rounding, 5 m thinning, first/last kept, gap segments, distance from the raw route, saved drives untouched |
 | `tests/entry.spec.js` | 192 | Manual and quick-add validation, home pace card |
 | `tests/sanitize.spec.js` | 249 | Escaping of rendered fields, import sanitising, parent-view injection, CSP console errors |
 | `tests/sync-import.spec.js` | 327 | Sync and import data-loss cases |

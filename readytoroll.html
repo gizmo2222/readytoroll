@@ -2931,6 +2931,24 @@ function routeSegments(route){
   return segs;
 }
 
+// New drives only, at stop: round to 5 decimals (~1 m) and drop fixes under THIN_METERS from the last kept one.
+// First and last point always stay. Saved drives are never re-thinned.
+const THIN_METERS=5;
+function thinRoute(route){
+  if(!Array.isArray(route))return route;
+  const r1=v=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*10)/10:v;
+  const r5=v=>Math.round(v*1e5)/1e5;
+  const mk=p=>{const q=p.slice();q[0]=r5(p[0]);q[1]=r5(p[1]);if(q.length>2)q[2]=r1(p[2]);if(q.length>3)q[3]=r1(p[3]);return q;};
+  const pts=route.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]));
+  const out=[];let last=null;
+  for(const p of pts){
+    if(!last||haversineMeters(last[0],last[1],p[0],p[1])>=THIN_METERS){out.push(mk(p));last=p;}
+  }
+  // keep the true last point when thinning dropped it
+  if(pts.length>1&&last!==pts[pts.length-1])out.push(mk(pts[pts.length-1]));
+  return out;
+}
+
 const OSM_TILES='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 function initDriveMap(){
   driveMap=L.map('drive-map',{zoomControl:true,attributionControl:true});
@@ -3266,6 +3284,7 @@ async function stopDrive({auto=false,endAt=null}={}){
   s.distance=routeDistMiles(s.route);
   if(s.speedSamples.length)
     s.avgSpeed=s.speedSamples.reduce((a,b)=>a+b,0)/s.speedSamples.length;
+  s.route=thinRoute(s.route);   // after the distance, which uses the raw fixes
   applyNightSplit(s);
   for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','backfillMin'])delete s[k];
   // An accidental Start/Stop tap is not a drive: no history row, no streak, no milestone
