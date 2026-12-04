@@ -193,7 +193,7 @@ test('saving notes persists them, stamps updatedAt and closes the modal', async 
   await page.locator('#detail-notes').fill('merged onto the freeway "ok"');
   await page.locator('#modal-save-btn').click();
   await expect(page.locator('#modal')).not.toHaveClass(/open/);
-  await expect(page.locator('#toast')).toContainText('Notes saved');
+  await expect(page.locator('#toast')).toContainText('Drive saved');
   const stored = (await read(page, 'rtr_sessions'))[0];
   expect(stored.notes).toBe('merged onto the freeway "ok"');
   const dt = new Date(stored.updatedAt).getTime() - Date.parse('2026-10-05T12:00:00.000Z');
