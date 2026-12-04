@@ -503,7 +503,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
       <button class="btn-del" id="modal-del-btn">Delete</button>
       <button class="btn-outline" id="modal-edit-btn" style="flex:1">Edit</button>
       <button class="btn-outline" onclick="shareSession()" style="flex:1">📤 Share</button>
-      <button class="btn-save-notes" id="modal-save-btn">Save notes</button>
+      <button class="btn-save-notes" id="modal-save-btn">Save</button>
     </div>
   </div>
 </div>
@@ -633,6 +633,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
           <span class="tag-chip" data-tag="city" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🏙️ City</span>
           <span class="tag-chip" data-tag="rural" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌳 Rural</span>
           <span class="tag-chip" data-tag="parking" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🅿️ Parking</span>
+          <span class="tag-chip" data-tag="lesson" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🎓 Pro lesson</span>
           <span class="tag-chip" data-tag="rain" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌧️ Rain</span>
           <span class="tag-chip" data-tag="snow" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">❄️ Snow</span>
           <span class="tag-chip" data-tag="confident" role="checkbox" aria-checked="false" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">💪 Confident</span>
@@ -734,6 +735,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
         <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="rain" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🌧️ Rain</div>
         <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="snow" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">❄️ Snow</div>
         <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="parking" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🅿️ Parking</div>
+        <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="lesson" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">🎓 Pro lesson</div>
         <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="confident" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">💪 Confident</div>
         <div class="qa-chip" role="checkbox" aria-checked="false" tabindex="0" data-tag="challenging" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">😰 Tough</div>
       </div>
@@ -3324,8 +3326,9 @@ function showSessionDetail(id){
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
       ${(s.weather&&s.weather.windSpeed!=null)?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Wind</div><div class="di-val">${esc(s.weather.windSpeed)} mph · ${WX_DESC[s.weather.code]||'—'}</div></div>`:''}
-      ${s.tags&&s.tags.length?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Tags</div><div class="di-val"><div class="session-tags" style="margin-top:4px">${s.tags.map(t=>`<span class="session-tag">${esc(tagLabel(t))}</span>`).join('')}</div></div></div>`:''}
     </div>
+    <div class="notes-label" id="detail-tags-label">Tags</div>
+    ${detailTagChipsHTML(s.tags)}
     ${speedHTML}
     ${elevHTML}
     <div class="notes-label">Notes</div>
@@ -3336,6 +3339,8 @@ function showSessionDetail(id){
   document.getElementById('modal-del-btn').onclick=()=>deleteSession(id);
   document.getElementById('modal-edit-btn').onclick=()=>{closeModal();openManualModal(id);};
   document.getElementById('modal-save-btn').onclick=()=>saveNotes(id);
+  setCategoryChips('detail-tags','tag-chip',s.tags||[]);
+  document.querySelectorAll('#detail-tags [data-cat]').forEach(c=>{if((s.tags||[]).includes(c.dataset.tag)){c.classList.add('active');c.setAttribute('aria-checked','true');}});
   _modalTrigger=document.activeElement;
   document.getElementById('modal').classList.add('open');
   setTimeout(()=>{initDetailMap(s);const f=document.querySelector('#modal .modal-sheet');if(f)f.focus();},80);
@@ -3564,8 +3569,14 @@ function closeModal(){
 function saveNotes(id){
   const s=sessions.find(x=>x.id===id);if(!s)return;
   s.notes=document.getElementById('detail-notes').value;
+  const box=document.getElementById('detail-tags');
+  if(box){
+    // Tags without a chip here (unknown ones) stay; every shown chip is read back.
+    const shown=new Set([...box.querySelectorAll('.tag-chip')].map(c=>c.dataset.tag));
+    s.tags=[...(s.tags||[]).filter(t=>!shown.has(t)),...[...box.querySelectorAll('.tag-chip.active')].map(c=>c.dataset.tag)];
+  }
   s.updatedAt=new Date().toISOString();
-  onSessionsChanged();toast('Notes saved');closeModal();
+  onSessionsChanged();toast('Drive saved');closeModal();
 }
 
 function deleteSession(id){
@@ -4315,7 +4326,7 @@ function fmtTime(iso){if(!iso)return'—';return new Date(iso).toLocaleTimeStrin
 function fmtDate(iso){if(!iso)return'—';return new Date(iso).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}
 function vibrate(pattern){try{navigator.vibrate&&navigator.vibrate(pattern);}catch(e){}}
 
-const TAG_LABELS={highway:'🛣️ Highway',city:'🏙️ City',rural:'🌳 Rural',parking:'🅿️ Parking',rain:'🌧️ Rain',snow:'❄️ Snow',confident:'💪 Confident',challenging:'😰 Tough',
+const TAG_LABELS={highway:'🛣️ Highway',city:'🏙️ City',rural:'🌳 Rural',parking:'🅿️ Parking',rain:'🌧️ Rain',snow:'❄️ Snow',confident:'💪 Confident',challenging:'😰 Tough',lesson:'🎓 Pro lesson',
   observation:'👀 Observation',instruction:'🧑‍🏫 Instruction'};
 // Category tags (STATE_REQS[*].categories) get chips only while the state asks for them, or when the edited drive already has one.
 // They are added after the static chips with the same role, keys and toggle.
@@ -4336,6 +4347,14 @@ function setCategoryChips(boxId,chipCls,activeTags=[]){
   });
 }
 function tagLabel(t){return TAG_LABELS[t]||t;}
+// Detail-modal tag editor (B11): every non-category tag as a chip, so GPS drives can get road types and lessons after the fact.
+// Category chips are added by setCategoryChips after render, as in manual and quick add.
+function detailTagChipsHTML(active=[]){
+  const on=new Set(Array.isArray(active)?active:[]);
+  // Tags this build does not know (from a newer build or an old import) are shown as text and kept on save.
+  const other=[...on].filter(t=>!Object.prototype.hasOwnProperty.call(TAG_LABELS,t));
+  return `<div class="tag-chips" id="detail-tags" role="group" aria-labelledby="detail-tags-label">${Object.keys(TAG_LABELS).filter(t=>!CATEGORY_TAGS.has(t)).map(t=>`<span class="tag-chip${on.has(t)?' active':''}" data-tag="${t}" role="checkbox" aria-checked="${on.has(t)}" tabindex="0" onclick="this.classList.toggle('active');this.setAttribute('aria-checked',this.classList.contains('active'))" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();this.click()}">${esc(TAG_LABELS[t])}</span>`).join('')}</div>${other.length?`<div class="session-tags" style="margin-top:6px">${other.map(t=>`<span class="session-tag">${esc(String(t))}</span>`).join('')}</div>`:''}`;
+}
 
 let toastTimer=null;
 let pendingToast=null;
