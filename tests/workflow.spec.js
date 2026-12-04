@@ -27,3 +27,10 @@ test('the deploy step checks the server against the pinned .github/known_hosts',
   expect(yml).toContain('StrictHostKeyChecking=yes');
   expect(fs.readFileSync(path.join(__dirname, '..', '.github', 'known_hosts'), 'utf8').trim().length).toBeGreaterThan(0);
 });
+
+test('the deploy stamps the version into the rtr-version meta and checks the CSP script hash (B21)', () => {
+  const yml = fs.readFileSync(path.join(wfDir, 'deploy.yml'), 'utf8');
+  expect(yml).toContain('<meta name=\\"rtr-version\\" content=');
+  expect(yml).not.toMatch(/APP_VERSION/);   // stamping the script would break its hash
+  expect(yml).toContain('node tools/csp-hash.js readytoroll.html --check');
+});

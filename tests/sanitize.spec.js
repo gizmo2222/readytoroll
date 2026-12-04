@@ -187,7 +187,7 @@ test('print log escapes the driver name and survives a bad skill entry', async (
   await openApp(page, { settings: { driverName: IMG }, skills: { steering: { status: null }, braking: { status: 'mastered', lastPracticed: '2026-10-01T18:00:00Z' } }, sessions: [sess({ weather: { code: 0, temp: '<b>1</b>' } })] });
   const out = await page.evaluate(() => {
     let written = '';
-    window.open = () => ({ document: { write: t => { written += t; }, close() {} } });
+    window.open = () => ({ document: { write: t => { written += t; }, close() {} }, focus() {}, print() { window.__printCalls = (window.__printCalls || 0) + 1; } });
     printLog();
     return written;
   });
@@ -248,4 +248,42 @@ test('the CSP allows every feature the app uses and blocks other hosts', async (
     fetch('https://example.invalid/x').catch(() => {});
   }));
   expect(blocked).toContain('example.invalid');
+});
+
+test('script-src runs only the hashed app script: no inline handlers, no injected <script>, and printing still works (B21)', async ({ page }) => {
+  const violations = [];
+  page.on('console', m => { if (/Content Security Policy/i.test(m.text())) violations.push(m.text()); });
+  await openApp(page, { sessions: [sess({ duration: 60 })] });
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  const scriptSrc = csp.split(';').map(d => d.trim()).find(d => d.startsWith('script-src'));
+  expect(scriptSrc).not.toContain("'unsafe-inline'");
+  expect(scriptSrc).toMatch(/'sha256-[A-Za-z0-9+/]+=*'/);
+  expect(csp).toMatch(/style-src[^;]*'unsafe-inline'/);   // inline style= attributes still need it
+
+  // The app ran (its script matched the hash), so nothing above was refused
+  expect(await page.evaluate(() => typeof navigate)).toBe('function');
+  expect(violations).toEqual([]);
+
+  // An injected inline handler and an injected inline script are refused
+  const ran = await page.evaluate(() => new Promise(res => {
+    window.__pwn = 0;
+    let seen = 0;
+    document.addEventListener('securitypolicyviolation', e => { if (e.violatedDirective.startsWith('script-src')) seen++; });
+    const d = document.createElement('div');
+    d.innerHTML = '<button id="pwn" onclick="window.__pwn++">x</button>';
+    document.body.append(d);
+    document.getElementById('pwn').click();
+    const s = document.createElement('script'); s.textContent = 'window.__pwn++'; document.body.append(s);
+    setTimeout(() => { d.remove(); s.remove(); res({ pwn: window.__pwn, seen }); }, 200);
+  }));
+  expect(ran.pwn).toBe(0);
+  expect(ran.seen).toBeGreaterThanOrEqual(2);
+
+  // The print window: a real about:blank popup inherits this CSP, so it carries no script and the opener prints
+  const popupPromise = page.waitForEvent('popup');
+  await page.evaluate(() => { window.print = () => {}; const o = window.open; window.open = (...a) => { const w = o.apply(window, a); w.print = () => { window.__printed = true; }; return w; }; printLog(); });
+  const popup = await popupPromise;
+  expect(await popup.evaluate(() => document.querySelectorAll('script').length)).toBe(0);
+  expect(await popup.locator('body').innerText()).toContain('Driver Signature');
+  expect(await page.evaluate(() => window.__printed)).toBe(true);
 });

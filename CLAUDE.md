@@ -13,6 +13,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 - Geocoding: Nominatim/OpenStreetMap
 - Sync backend: `rtr-sync.php` (flat-file PHP, SFTP-deployed via GitHub Actions). **End-to-end encrypted**: the app seals everything with WebCrypto before upload; the server only stores blobs by ID and can't read them. Put and delete carry an `X-Write-Key` (B20), HMAC of the blob id under an HKDF write secret from the sync code; the server stores its hash as `{id}.key` and requires it from then on. Never send drive data, the sync code, or keys to the server in the clear. The parent summary (`parentSummary()`) must not include routes, locations/addresses, supervisor details or notes. See README → Cloud Sync Backend.
 - Content Security Policy: a `<meta http-equiv="Content-Security-Policy">` at the top of `<head>`. A new external host (script, style, image, fetch) must be added there or the browser blocks it; `tests/sanitize.spec.js` fails on any CSP console error.
+  `script-src` has no `'unsafe-inline'` (B21): it carries a `'sha256-…'` hash of the inline `<script>`, so **after any edit to that script run `node tools/csp-hash.js`** or the app never starts (`tests/csp-hash.spec.js` and the deploy's `--check` catch a stale hash). No inline `on*=` handlers: use `data-click` etc. (see Event dispatch). `style-src` keeps `'unsafe-inline'` for `style=` attributes.
 - Service worker: `rtr-service-worker.js` (cache name `rtr-v7`, plus `rtr-tiles-v1` for map tiles capped at 300 entries; network-first for HTML), registered with scope `./readytoroll.html` so it never controls other metacrystal.com pages. PWA files are all `rtr-`-prefixed. Bump the cache name when cached assets change.
 
 ## Storage
@@ -40,7 +41,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (372 tests; under a minute; it starts its own server on port 4173).
+Run the suite (384 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -87,7 +88,7 @@ node tests/mutate.js tests/mutants/skills.json --port 4399
 ```
 
 ## Deploy
-Push to `master` → GitHub Actions bumps patch version in `version.txt`, stamps `APP_VERSION` into HTML, SFTPs to `metacrystal.com` (host keys pinned in `.github/known_hosts`). New files that must ship need adding to the workflow's upload list. Always `git pull --rebase origin master` before pushing to avoid version-bump conflicts.
+Push to `master` → GitHub Actions bumps patch version in `version.txt`, stamps the version into `<meta name="rtr-version">` (not into the script, whose CSP hash must not change), checks the CSP hash with `node tools/csp-hash.js --check`, SFTPs to `metacrystal.com` (host keys pinned in `.github/known_hosts`). New files that must ship need adding to the workflow's upload list. Always `git pull --rebase origin master` before pushing to avoid version-bump conflicts.
 
 ## Doc map
 Line numbers are for `readytoroll.html` (3743 lines) as refreshed in overhaul phase 9 (2026-11-08). They drift as
@@ -97,7 +98,7 @@ open the range you need.
 ### readytoroll.html — head, CSS and markup
 | Area | Lines | Key symbols |
 |---|---|---|
-| Head | 1–15 | CSP `<meta>` 5 (keeps `unsafe-inline`: inline `on*=` handlers and the print window need it), Leaflet with SRI 15 |
+| Head | 1–16 | CSP `<meta>` 5 (`script-src` by hash, no `unsafe-inline`; style-src keeps it), `<meta name="rtr-version">` 6, Leaflet with SRI |
 | CSS tokens and themes | 16–66 | `:root` 18, `[data-theme="dark"]` 32, `contrast` 38, reduced motion 51; pastel/neon/retro/midnight themes 285–288 |
 | Nav, views, cards | 67–127 | `#nav` 69, `.view` 79–85 (slide animations), `.card` 89, `.start-fab` 126 |
 | Drive map and overlays | 128–160 | `#drive-map` 130, `#compass-el` 151, `.car-map-marker` 155, hue slider 156 |
@@ -110,7 +111,7 @@ open the range you need.
 ### readytoroll.html — JavaScript (one `<script>` 717–3741)
 | Area | Lines | Key symbols |
 |---|---|---|
-| State requirements | 720–797 | `APP_VERSION` 720, `STATE_REQS` 725 (all 50 states + DC; audit in `docs/state-requirements.md`), `CATEGORY_TAGS`/`sessionCategory` (B6, after `STATE_REQS`; OH `nightOffsetMin`, MI `checkpoints`, TX `categories`), `WX_DESC` 779, `wxEmoji` 790 |
+| State requirements | 720–797 | `APP_VERSION` 720 (read from the `rtr-version` meta), `STATE_REQS` 725 (all 50 states + DC; audit in `docs/state-requirements.md`), `CATEGORY_TAGS`/`sessionCategory` (B6, after `STATE_REQS`; OH `nightOffsetMin`, MI `checkpoints`, TX `categories`), `WX_DESC` 779, `wxEmoji` 790 |
 | Skills, milestones, themes, tips | 798–913 | `SKILLS` 800, `MILESTONES` 829, `ACCENT_COLORS` 849, `VIBE_THEMES` 858, `CAR_EMOJIS` 868, `DRIVING_TIPS` 870 |
 | App state | 914–954 | `dl_*` migration IIFE 917, `settings`/`sessions`/`skillsData`/`activeSession` 926–929, `gpsWatchId`/`wakeLock` 934, `syncStatus` 942, history filters 947–949 |
 | Persistence | 955–1045 | tombstones `addTombstones` 967, `loadTombstones` 975, `saveDeletedId` 981, `loadSettings` 991, `defaultSettings` 1005, `loadSessions`/`saveSessions` 1010–1015, `onSessionsChanged` 1024, `renderSessionViews` 1031, `loadSkillsData` 1037, `genId` 1043 |
@@ -129,7 +130,7 @@ open the range you need.
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
 | Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161 (also `#prior-card`: `#s-prior-total`/`#s-prior-night`), accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
-| Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL; per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, `'certificate'` the completion certificate, else the generic record); completion certificate (B14, before `PRINT_CSS`): `certStats` (null until `progressLeft().allMet`; totals only), `certificateHTML`, `CERT_CSS`, `shareOrSave` (share sheet, then download; also used by `shareSession`), `shareCertificate`, `certCardHTML` (`#cert-card` on home and dashboard; Settings `#print-cert-btn`) |
+| Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL; per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, `'certificate'` the completion certificate, else the generic record; the page it writes has no script, the opener calls `w.print()` as the popup inherits the CSP); completion certificate (B14, before `PRINT_CSS`): `certStats` (null until `progressLeft().allMet`; totals only), `certificateHTML`, `CERT_CSS`, `shareOrSave` (share sheet, then download; also used by `shareSession`), `shareCertificate`, `certCardHTML` (`#cert-card` on home and dashboard; Settings `#print-cert-btn`) |
 | Weather and geocoding | 3418–3442 | `fetchJSON` 3421, `fetchWeather` 3426, `reverseGeocode` 3433 |
 | Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
 | Helpers | 3564–3633 | `esc` 3567, `haversineMeters` 3570, `routeDistMiles` 3576, `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595 + `setCategoryChips` (B6, state category chips in manual and quick add), `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
@@ -164,7 +165,8 @@ open the range you need.
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
 | `tests/history.spec.js` | 390 | Filters, search, swipe delete, undo, toast queue, JSON/CSV export, print |
-| `tests/csp.spec.js` | | B21: no inline handlers, the `ACTIONS` dispatcher (unknown names do nothing), `data-keyclick` keyboard activation |
+| `tests/csp.spec.js` | | B21: no inline handlers in any view or modal, the `ACTIONS` dispatcher (unknown names do nothing), rendered-view actions, `data-keyclick` keyboard activation |
+| `tools/csp-hash.js`, `tests/csp-hash.spec.js` | | B21: rewrites the `script-src` hash (`--check`, `--dry-run`); `tests/mutate.js` rehashes each mutant. Scripts are listed in `tools/README.md` |
 | `tests/certificate.spec.js` | 115 | Completion certificate: shown only when every requirement is met, print and share totals only, met-on date |
 | `tests/forms.spec.js` | 170 | State-form print: OH, CA, TX (2-hour daily cap), MN, IN, FL (12-month log) layouts, H/M day-night split, totals, category drives left out, fallback to the generic record, Settings button |
 | `tests/sync-lifecycle.spec.js` | 357 | Create/connect sync, old-code rejection and drop at load, connect confirm, parent link and revoke, copy/email code |

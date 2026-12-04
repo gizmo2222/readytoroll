@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jSLX48e2BHo0YRBA+1HiIBhQbG3fbWMxZdPVHyTBRIQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
   <link rel="manifest" href="rtr-manifest.json">
@@ -767,7 +768,8 @@ body{display:flex;flex-direction:column;overflow:hidden}
 <script>
 'use strict';
 
-const APP_VERSION = '1.4.0';
+// The deploy stamps the version into the rtr-version <meta>, not into this script, so the script's CSP hash holds
+const APP_VERSION = document.querySelector('meta[name="rtr-version"]')?.content || '';
 
 // ═══════════════════════════════════════════════════
 // STATE REQUIREMENTS
@@ -4369,8 +4371,10 @@ function printLog(mode){
   <style>${PRINT_CSS}${cert?CERT_CSS:''}</style>
   </head><body>
   ${body}
-  <script>window.print();<\/script></body></html>`);
+  </body></html>`);
   w.document.close();
+  // Printed from here, not by a <script> in the new page: that page inherits this CSP, which runs no inline script (B21)
+  w.focus();w.print();
 }
 
 // ═══════════════════════════════════════════════════
