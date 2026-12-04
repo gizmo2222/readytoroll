@@ -228,7 +228,7 @@ test('home before the first drive shows the first-run panel with the state goal'
   await openApp(page, { settings: { state: 'OH', driverName: 'Sam' } });
   const panel = page.locator('#first-run');
   await expect(panel).toContainText('Welcome, Sam! Log your first drive');
-  await expect(panel).toContainText('Ohio: 50 hours, 10 at night. Night hours start at sunset');
+  await expect(panel).toContainText('Ohio: 50 hours, 10 at night. Night hours start 30 minutes after sunset');
   await expect(panel.locator('.handbook-link')).toHaveAttribute('href', /ohio\.gov/);
   expect(await page.locator('#home-content .ring-wrap, #pace-card, #week-streak').count()).toBe(0);
   await expect(page.locator('#home-content .tip-card')).toHaveCount(1);

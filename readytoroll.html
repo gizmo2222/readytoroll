@@ -525,14 +525,14 @@ body{display:flex;flex-direction:column;overflow:hidden}
         <b>⚡ Quick Add</b> — fastest way to log a drive you just completed. Pick a duration chip, choose Day or Night, add optional tags, and save in seconds.<br><br>
         <b>📝 Manual</b> — enter a past drive by date, start/end time (or duration), and conditions. Use this for drives you forgot to log, or when GPS isn't available.<br><br>
         <b>Tags</b> — tap tag chips (Highway, Rain, Parking…) before saving to categorise each drive.<br><br>
-        <b>Day vs Night</b> — detected automatically. You can override it in Quick Add or Manual entry.<br><br>
+        <b>Day vs Night</b> — detected automatically from the sun at each minute of the drive (in Ohio, night starts 30 minutes after sunset and ends 30 minutes before sunrise). You can override it in Quick Add or Manual entry.<br><br>
         <b>📍 Location blocked</b> — if you see a yellow Location banner, open your browser settings → Site permissions → Location and allow this site. Routes and weather require GPS access.<br><br>
         <b>Idle detection</b> — if the app detects no movement for 5 minutes while a drive is active, you'll get a warning. At 10 minutes it automatically stops the drive so you don't accidentally log parked time.
       </div>
 
       <div class="section-title">Progress Tab</div>
       <div class="card" style="font-size:.84rem;line-height:1.6">
-        The ring shows your overall % complete. The bars below break out day, night, and (for PA and SD) inclement hours separately.<br><br>
+        The ring shows your overall % complete. The bars below break out day, night, and (for PA and SD) inclement hours separately. Michigan shows the next checkpoint (Segment 2, then the road test). Texas parent-taught observation and instruction hours are tagged in Quick Add or Manual entry and count on their own bars, not toward practice hours.<br><br>
         <b>🌧️ Inclement hours</b> — some states require supervised driving in rain, snow, fog, or thunderstorms. ReadyToRoll detects inclement conditions automatically from live weather data, or you can tag a drive manually with Rain or Snow. Pennsylvania requires 5h; South Dakota requires 10h.<br><br>
         <b>Goal Date</b> — set a target test date in Settings. ReadyToRoll will show how many hours per week you need to stay on track.<br><br>
         <b>Milestones</b> — 17 badges unlock automatically: progress thresholds, session counts, miles, streaks, and driving conditions (Rain Dancer 🌧️, Night Owl 🦉, Early Bird 🌅, Highway Star 🛣️, and more). Confetti fires when a new one is earned.<br><br>
@@ -776,7 +776,7 @@ const STATE_REQS = {
   "ME":{name:"Maine",total:70,night:10,handbookUrl:"https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/motoristhandbook.pdf"},
   "MD":{name:"Maryland",total:60,night:10,handbookUrl:"https://mva.maryland.gov/Documents/DL-002.pdf"},
   "MA":{name:"Massachusetts",total:40,night:0,note:"No night-hour requirement; total reduces to 30 hrs with an approved closed-course skills program",handbookUrl:"https://www.mass.gov/doc/english-drivers-manual/download"},
-  "MI":{name:"Michigan",total:50,night:10,handbookUrl:"https://www.michigan.gov/sos/resources/forms/what-every-driver-must-know"},
+  "MI":{name:"Michigan",total:50,night:10,checkpoints:[{total:30,night:2,label:"Before Segment 2"},{total:50,night:10,label:"Before the road test"}],handbookUrl:"https://www.michigan.gov/sos/resources/forms/what-every-driver-must-know"},
   "MN":{name:"Minnesota",total:50,night:15,note:"Reduces to 40 hrs if parent completes state-approved awareness course",handbookUrl:"https://assets.dps.mn.gov/files/dvs/dvs-class-d-drivers-manual-english.pdf"},
   "MS":{name:"Mississippi",total:50,night:0,note:"Certified by parent affidavit; no specific night hour requirement",handbookUrl:"https://www.driverservicebureau.dps.ms.gov/sites/default/files/2025-02/1.15.2025%20Revised%20MDPS%20Driver's%20Manual.pdf"},
   "MO":{name:"Missouri",total:40,night:10,handbookUrl:"https://dor.mo.gov/forms/Driver%20Guide.pdf"},
@@ -789,7 +789,7 @@ const STATE_REQS = {
   "NY":{name:"New York",total:50,night:15,handbookUrl:"https://dmv.ny.gov/brochure/mv21.pdf"},
   "NC":{name:"North Carolina",total:60,night:10,note:"Max 10 hrs per week count toward the 60",handbookUrl:"https://www.ncdot.gov/dmv/license-id/driver-licenses/new-drivers/Documents/driver-handbook.pdf"},
   "ND":{name:"North Dakota",total:50,night:0,note:"50 hrs required for permit holders aged 14–15; no hour requirement at 16–17",handbookUrl:"https://www.dot.nd.gov/sites/www/files/documents/Drivers%20-%20documents/noncommercial-manual.pdf"},
-  "OH":{name:"Ohio",total:50,night:10,handbookUrl:"https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/hsy7607.pdf"},
+  "OH":{name:"Ohio",total:50,night:10,nightOffsetMin:30,note:"Night hours start 30 minutes after sunset and end 30 minutes before sunrise",handbookUrl:"https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/hsy7607.pdf"},
   "OK":{name:"Oklahoma",total:50,night:10,handbookUrl:"https://oklahoma.gov/content/dam/service-oklahoma/Documents/OklahomaDriverManual.pdf"},
   "OR":{name:"Oregon",total:50,night:0,note:"100 hrs required without driver ed; no separate night sub-requirement",handbookUrl:"https://www.oregon.gov/ODOT/Forms/DMV/37.pdf"},
   "PA":{name:"Pennsylvania",total:65,night:10,inclement:5,note:"Also requires 5 hrs in inclement/poor weather",handbookUrl:"https://www.pa.gov/content/dam/copapwp-pagov/en/penndot/documents/public/dvspubsforms/bdl/bdl-manuals/pa-drivers-manual-non-commercial/english/pub%2095.pdf"},
@@ -797,7 +797,7 @@ const STATE_REQS = {
   "SC":{name:"South Carolina",total:40,night:10,handbookUrl:"https://dmv.sc.gov/sites/scdmv/files/2025-12/Drivers%20Manual%20-%20Forms%20and%20Manuals.pdf"},
   "SD":{name:"South Dakota",total:50,night:10,inclement:10,note:"Also requires 10 hrs in inclement weather",handbookUrl:"https://dps.sd.gov/driver-licensing/south-dakota-licensing-information/driving-manuals"},
   "TN":{name:"Tennessee",total:50,night:10,handbookUrl:"https://www.tn.gov/content/dam/tn/safety/documents/DL_Manual.pdf"},
-  "TX":{name:"Texas",total:30,night:10,handbookUrl:"https://www.dps.texas.gov/Internetforms/Forms/DL-7.pdf"},
+  "TX":{name:"Texas",total:30,night:10,categories:[{tag:"observation",hours:7,label:"In-car observation"},{tag:"instruction",hours:7,label:"Behind-the-wheel instruction"}],note:"Parent-taught driver ed also needs 7 hrs in-car observation and 7 hrs behind-the-wheel instruction; tag those drives so they count on their own",handbookUrl:"https://www.dps.texas.gov/Internetforms/Forms/DL-7.pdf"},
   "UT":{name:"Utah",total:40,night:10,handbookUrl:"https://dld.utah.gov/wp-content/uploads/Driver-Handbook.pdf"},
   "VT":{name:"Vermont",total:40,night:10,handbookUrl:"https://dmv.vermont.gov/sites/dmv/files/documents/VN-007-Drivers_Manual.pdf"},
   "VA":{name:"Virginia",total:45,night:15,handbookUrl:"https://www.dmv.virginia.gov/sites/default/files/forms/dmv39.pdf"},
@@ -806,6 +806,11 @@ const STATE_REQS = {
   "WI":{name:"Wisconsin",total:50,night:10,handbookUrl:"https://dot.wi.gov/Documents/dmv/shared/right-way-manual.pdf"},
   "WY":{name:"Wyoming",total:50,night:10,handbookUrl:"https://www.dot.state.wy.us/files/live/sites/wydot/files/shared/Driver_Services/Help%20Documents%20and%20Manuals/2021_DriverManual_web_ClassC_w%20cover.pdf"}
 };
+// Optional per-state rules (sources in docs/state-requirements.md): nightOffsetMin moves the start and end of night
+// (Ohio: 30 min after sunset), checkpoints are interim goals (Michigan), categories are hours logged apart from
+// practice (Texas parent-taught). A drive tagged with a category tag counts toward that category only.
+const CATEGORY_TAGS=new Set(Object.values(STATE_REQS).flatMap(st=>(st.categories||[]).map(c=>c.tag)));
+function sessionCategory(s){return Array.isArray(s?.tags)?s.tags.find(t=>CATEGORY_TAGS.has(t))||null:null;}
 
 const WX_DESC = {
   0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",
@@ -1176,6 +1181,9 @@ function getReqs(){
     total:customHours(settings.customTotal,st.total),
     night:customHours(settings.customNight,st.night),
     inclement:st.inclement||0,
+    nightOffsetMin:st.nightOffsetMin||0,
+    checkpoints:st.checkpoints||[],
+    categories:st.categories||[],
     note:st.note||null,
     stateName:st.name
   };
@@ -1203,12 +1211,15 @@ function sunAltitude(ms,lat,lng){
   return Math.asin(Math.sin(lat*rad)*Math.sin(dec)+Math.cos(lat*rad)*Math.cos(dec)*Math.cos(H))/rad;
 }
 const SUN_DOWN_DEG = -0.833;   // sun's upper limb at the horizon, with refraction
-function nightMinutes(startMs,endMs,lat,lng){
+// offsetMin (Ohio 30): a minute is night only if the sun is down offsetMin before and after it, so night
+// starts offsetMin after sunset and ends offsetMin before sunrise
+function nightMinutes(startMs,endMs,lat,lng,offsetMin=0){
   if(!(endMs>startMs))return 0;
+  const off=(Number(offsetMin)||0)*60000;
   let night=0;
   for(let t=startMs;t<endMs;t+=60000){
-    const step=Math.min(60000,endMs-t);
-    if(sunAltitude(t+step/2,lat,lng)<SUN_DOWN_DEG)night+=step/60000;
+    const step=Math.min(60000,endMs-t),mid=t+step/2;
+    if(sunAltitude(mid-off,lat,lng)<SUN_DOWN_DEG&&(!off||sunAltitude(mid+off,lat,lng)<SUN_DOWN_DEG))night+=step/60000;
   }
   return Math.round(night*100)/100;
 }
@@ -1236,11 +1247,25 @@ function driveLatLng(s){
 function applyNightSplit(s,mode='auto'){
   if(mode==='night')s.nightMin=s.duration;
   else if(mode==='day')s.nightMin=0;
-  else{const[lat,lng]=driveLatLng(s),t=new Date(s.startTime).getTime();
-    s.nightMin=Math.min(s.duration,nightMinutes(t,t+s.duration*60000,lat,lng));}
+  else{const[lat,lng]=driveLatLng(s),t=new Date(s.startTime).getTime(),off=getReqs().nightOffsetMin;
+    s.nightMin=Math.min(s.duration,nightMinutes(t,t+s.duration*60000,lat,lng,off));
+    if(off)s.nightOffsetMin=off;else delete s.nightOffsetMin;}
+  if(mode==='night'||mode==='day')delete s.nightOffsetMin;
   s.nightSrc=mode==='auto'?'sun':'manual';
   s.isNight=s.duration>0&&s.nightMin>=s.duration/2;
   return s;
+}
+// Sun-split drives follow the current state's night rule: one split under another offset (missing = 0) is
+// re-split. updatedAt stays as it is: every device on the same state reaches the same numbers, so nothing
+// needs to sync. Manual day/night choices are never touched.
+function resplitForState(){
+  const off=getReqs().nightOffsetMin;let n=0;
+  for(const s of sessions){
+    if(s.nightSrc!=='sun'||(Number(s.nightOffsetMin)||0)===off||!(s.duration>0)||isNaN(Date.parse(s.startTime)))continue;
+    applyNightSplit(s,'auto');n++;
+  }
+  if(n)saveSessions();
+  return n;
 }
 // Night minutes for any drive; drives saved before the split count whole or not at all
 function sessionNightMin(s){
@@ -1253,12 +1278,15 @@ function nightSplit(s){const n=sessionNightMin(s);return{n,split:n>0&&n<(s.durat
 function computeTotals(list,now=new Date()){
   let totalMin=0,nightMin=0,inclementMin=0,distMi=0,maxSpeed=0,totalSpeed=0,speedCount=0;
   let rainDrives=0,snowDrives=0,earlyDrives=0,highwayDrives=0;
-  const weeklyHours={};
+  const weeklyHours={},categoryMin={};
   for(const s of list){
-    totalMin+=s.duration||0;
-    nightMin+=sessionNightMin(s);
-    const wf=weatherFlags(s);
-    if(wf.inclement)inclementMin+=s.duration||0;
+    const wf=weatherFlags(s),cat=sessionCategory(s);
+    if(cat)categoryMin[cat]=(categoryMin[cat]||0)+(s.duration||0);   // observation / instruction hours are not practice hours
+    else{
+      totalMin+=s.duration||0;
+      nightMin+=sessionNightMin(s);
+      if(wf.inclement)inclementMin+=s.duration||0;
+    }
     distMi+=s.distance||0;
     if(s.maxSpeed)maxSpeed=Math.max(maxSpeed,s.maxSpeed);
     if(s.avgSpeed){totalSpeed+=s.avgSpeed;speedCount++;}
@@ -1271,6 +1299,7 @@ function computeTotals(list,now=new Date()){
   const bestWeekHours=Math.max(0,...Object.values(weeklyHours));
   return{
     totalHours:totalMin/60,nightHours:nightMin/60,inclementHours:inclementMin/60,
+    categoryHours:Object.fromEntries(Object.entries(categoryMin).map(([k,v])=>[k,v/60])),
     sessions:list.length,distMi,
     maxSpeed,avgSpeed:speedCount>0?totalSpeed/speedCount:0,
     rainDrives,snowDrives,earlyDrives,highwayDrives,
@@ -1425,7 +1454,7 @@ async function syncCall(action, payload) {
 function parentSummary() {
   return {
     driverName: settings.driverName || '',
-    reqs: getReqs(),
+    reqs: (({ total, night, inclement, note, stateName }) => ({ total, night, inclement, note, stateName }))(getReqs()),
     sessions: sessions.map(s => ({
       id: s.id, startTime: s.startTime, duration: s.duration, isNight: !!s.isNight,
       nightMin: sessionNightMin(s), distance: s.distance || 0, tags: knownTags(s.tags),
@@ -1516,7 +1545,7 @@ function adoptParent(data) {
   }
   return false;
 }
-function applyRemote(data) { mergeSyncData(data); adoptParent(data); }   // a parent link made or revoked on another device, newest wins
+function applyRemote(data) { mergeSyncData(data); if (resplitForState()) renderSessionViews(); adoptParent(data); }   // a parent link made or revoked on another device, newest wins
 function markSynced(d) { syncStatus = 'ok'; syncLastAt = d.updatedAt || new Date().toISOString(); settings.syncedAt = Date.now(); saveSettings(); }
 function setParent(p) {
   settings.parent = p; settings.parentAt = Math.max(Date.now(), (settings.parentAt || 0) + 1); saveSettings();
@@ -1870,6 +1899,7 @@ function openQuickModal(){
   document.getElementById('qa-m').value='';
   selectQaDN(sunDown?'night':'day');
   qaDNTouched=false;   // the sun decides unless the teen taps Day or Night
+  setCategoryChips('qa-tag-chips','qa-chip',[]);
   document.querySelectorAll('#qa-tag-chips .qa-chip').forEach(c=>{c.classList.remove('active');c.setAttribute('aria-checked','false');});
   const hasSup=liveSupervisors().length>0;
   qaSupId=supById(settings.lastSupervisorId)?settings.lastSupervisorId:'';
@@ -2327,6 +2357,7 @@ function renderHome(){
           <div style="font-size:.78rem;color:var(--muted);margin-top:3px">${reqs.stateName}</div>
           ${reqs.night>0?`<div style="font-size:.76rem;color:var(--purple-ink);margin-top:5px">🌙 ${totals.nightHours.toFixed(1)} / ${reqs.night} night hrs</div>`:''}
           ${reqs.inclement>0?`<div style="font-size:.76rem;color:var(--accent-ink);margin-top:3px">🌧️ ${totals.inclementHours.toFixed(1)} / ${reqs.inclement} inclement hrs</div>`:''}
+          ${homeCheckpointHTML(reqs,totals)}
           ${hoursLeft>0||nightLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${hoursLeft>0?hoursLeft.toFixed(1)+' total left':''}${hoursLeft>0&&nightLeft>0?' · ':''}${nightLeft>0?nightLeft.toFixed(1)+' night left':''}</div>`:inclementLeft>0?`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">${inclementLeft.toFixed(1)} inclement left</div>`:(reqs.total>0||reqs.night>0)?`<div style="font-size:.76rem;color:var(--green-ink);margin-top:5px;font-weight:600">✅ Hours complete!</div>`:`<div style="font-size:.72rem;color:var(--muted);margin-top:4px">No hour requirement for this state</div>`}
           ${last?`<div style="font-size:.7rem;color:var(--muted);margin-top:4px;border-top:1px solid var(--border);padding-top:6px">Last drive: ${fmtDate(last.startTime)} · ${fmtDur(last.duration)}${daysSinceLast>=4?`<span class="stale-nudge" style="margin-left:8px">${daysSinceLast}d ago</span>`:''}</div>`:''}
           ${carHTML}
@@ -2414,6 +2445,7 @@ function renderDashboard(){
       </div>`:''}
     </div>
     ${goalCard(reqs,totals)}
+    ${stateRulesHTML(reqs,totals)}
     ${personalRecordsHTML()}
     <div class="section-title">Milestones</div>
     ${milestonesHTML()}
@@ -2435,7 +2467,51 @@ function getRecentSkills(){
     .slice(0,4);
 }
 
-function progressLeft(reqs,totals){const hoursLeft=Math.max(reqs.total-totals.totalHours,0),nightLeft=Math.max((reqs.night||0)-totals.nightHours,0),inclementLeft=Math.max((reqs.inclement||0)-(totals.inclementHours||0),0);return{totalPct:reqs.total>0?Math.min(totals.totalHours/reqs.total,1):1,hoursLeft,nightLeft,inclementLeft,allMet:hoursLeft===0&&nightLeft===0&&inclementLeft===0&&(reqs.total>0||reqs.night>0)};}
+function progressLeft(reqs,totals){const hoursLeft=Math.max(reqs.total-totals.totalHours,0),nightLeft=Math.max((reqs.night||0)-totals.nightHours,0),inclementLeft=Math.max((reqs.inclement||0)-(totals.inclementHours||0),0);
+  const categoryLeft=(reqs.categories||[]).reduce((a,c)=>a+Math.max(c.hours-((totals.categoryHours||{})[c.tag]||0),0),0);
+  return{totalPct:reqs.total>0?Math.min(totals.totalHours/reqs.total,1):1,hoursLeft,nightLeft,inclementLeft,categoryLeft,allMet:hoursLeft===0&&nightLeft===0&&inclementLeft===0&&categoryLeft===0&&(reqs.total>0||reqs.night>0)};}
+// Michigan-style checkpoints: the first one not yet met, and how many are met
+function nextCheckpoint(reqs,totals){
+  const cps=reqs.checkpoints||[];
+  const met=c=>totals.totalHours>=c.total&&totals.nightHours>=(c.night||0);
+  const next=cps.find(c=>!met(c))||null;
+  return{next,done:cps.filter(met)};
+}
+function ruleBar(id,label,have,need,color){
+  const pct=need>0?Math.min(have/need,1):1;
+  return`<div class="mini-bar-wrap rule-bar" data-rule="${esc(id)}" style="margin-top:8px">
+    <div class="mini-bar-label"><span>${esc(label)} ${have.toFixed(1)}h / ${need}h</span><span>${pct>=1?'✅':Math.round(pct*100)+'%'}</span></div>
+    <div class="mini-bar-track" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${Math.min(have,need).toFixed(1)}"><div class="mini-bar-fill" style="width:${pct*100}%;background:${color}"></div></div>
+  </div>`;
+}
+// Extra state goals on the dashboard: the next checkpoint (Michigan) and hours kept apart from practice (Texas)
+function stateRulesHTML(reqs,totals){
+  let out='';
+  if((reqs.checkpoints||[]).length){
+    const {next,done}=nextCheckpoint(reqs,totals);
+    out+=`<div class="card" id="checkpoint-card">
+      <div style="font-weight:700;font-size:.9rem">🏁 ${next?'Next checkpoint: '+esc(next.label):'All checkpoints met'}</div>
+      ${next?ruleBar('cp-total','⏱ Total',totals.totalHours,next.total,'var(--accent)')+(next.night>0?ruleBar('cp-night','🌙 Night',totals.nightHours,next.night,'var(--purple)'):''):''}
+      ${done.map(c=>`<div class="checkpoint-done" style="font-size:.76rem;color:var(--green-ink);font-weight:600;margin-top:8px">✅ ${esc(c.label)}: ${c.total} hrs${c.night?`, ${c.night} at night`:''}</div>`).join('')}
+    </div>`;
+  }
+  if((reqs.categories||[]).length){
+    const ch=totals.categoryHours||{};
+    out+=`<div class="card" id="category-card">
+      <div style="font-weight:700;font-size:.9rem">📋 Logged apart from practice hours</div>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:2px">Tag a drive in Manual or Quick Add to count it here</div>
+      ${reqs.categories.map(c=>ruleBar(c.tag,c.label,ch[c.tag]||0,c.hours,'var(--green)')).join('')}
+    </div>`;
+  }
+  return out;
+}
+// One line under the home ring for the next checkpoint
+function homeCheckpointHTML(reqs,totals){
+  if(!(reqs.checkpoints||[]).length)return'';
+  const {next,done}=nextCheckpoint(reqs,totals);
+  const last=done[done.length-1];
+  return`<div id="home-checkpoint" style="font-size:.74rem;margin-top:4px">${next?`🏁 ${esc(next.label)}: ${totals.totalHours.toFixed(1)} / ${next.total} hrs${next.night>0?` · ${totals.nightHours.toFixed(1)} / ${next.night} night`:''}`:''}${last?`<div class="checkpoint-done" style="color:var(--green-ink);font-weight:600">✅ ${esc(last.label)} done</div>`:''}</div>`;
+}
 // The state goal in one sentence: "Ohio: 50 hours, 10 at night." Custom hours read "Your goal".
 function goalSentence(reqs){
   const st=STATE_REQS[settings.state]||STATE_REQS['CA'];
@@ -2445,7 +2521,10 @@ function goalSentence(reqs){
   if(reqs.total>0)parts.push(`${reqs.total} hours`);
   if(reqs.night>0)parts.push(`${reqs.night} at night`);
   if(reqs.inclement>0)parts.push(`${reqs.inclement} in bad weather`);
-  return`${esc(who)}: ${parts.join(', ')}.${reqs.night>0?' Night hours start at sunset; the app splits each drive for you.':''}`;
+  (reqs.categories||[]).forEach(c=>parts.push(`${c.hours} hours ${c.label.toLowerCase()}`));
+  const off=reqs.nightOffsetMin||0;
+  const nightRule=off?`Night hours start ${off} minutes after sunset`:'Night hours start at sunset';
+  return`${esc(who)}: ${esc(parts.join(', '))}.${reqs.night>0?` ${nightRule}; the app splits each drive for you.`:''}`;
 }
 function firstRunHTML(reqs,carHTML=''){
   const name=settings.driverName?', '+esc(settings.driverName):'';
@@ -2470,7 +2549,7 @@ function homePace(list,reqs,totals,now=new Date()){
   const left=Math.max(hoursLeft,nightLeft);
   if(left<=0)return null;
   const since=now.getTime()-28*86400000;
-  const recentHrs=list.reduce((a,s)=>{const t=s.startTime?new Date(s.startTime).getTime():NaN;return t>since&&t<=now.getTime()?a+(s.duration||0)/60:a;},0);
+  const recentHrs=list.reduce((a,s)=>{const t=s.startTime?new Date(s.startTime).getTime():NaN;return t>since&&t<=now.getTime()&&!sessionCategory(s)?a+(s.duration||0)/60:a;},0);
   const rate=recentHrs/4;
   let finish=null;
   if(rate>0){const days=Math.ceil(left/rate*7);if(days<=730){finish=new Date(now);finish.setHours(0,0,0,0);finish.setDate(finish.getDate()+days);}}
@@ -3518,7 +3597,9 @@ function saveSettingsForm(){
   settings.goalDate=document.getElementById('s-goal').value||'';
   const nick=document.getElementById('s-car-nick');
   if(nick)settings.carNickname=nick.value.trim();
-  saveSettings();applyTheme();toast('Settings saved ✓');
+  saveSettings();applyTheme();
+  if(resplitForState())renderSessionViews();   // a new state can move when night starts (Ohio)
+  toast('Settings saved ✓');
 }
 
 const wrapHue=d=>((+d)%360+360)%360;
@@ -3604,7 +3685,7 @@ function cleanImportedSession(s){
   out.tags=knownTags(out.tags);
   out.route=Array.isArray(out.route)?out.route.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))
     .map(p=>[p[0],p[1],Number.isFinite(p[2])?p[2]:null,Number.isFinite(p[3])?p[3]:null]):[];
-  finiteOrDrop(out,'maxSpeed');finiteOrDrop(out,'avgSpeed');
+  finiteOrDrop(out,'maxSpeed');finiteOrDrop(out,'avgSpeed');finiteOrDrop(out,'nightOffsetMin');
   if(out.weather!=null){
     const w=out.weather,code=w&&typeof w==='object'&&!Array.isArray(w)?Number(w.code):NaN;
     if(Number.isFinite(code)){const nw={code};for(const k of ['temp','windSpeed'])if(w[k]!=null&&Number.isFinite(Number(w[k])))nw[k]=Number(w[k]);if(typeof w.isDay==='boolean')nw.isDay=w.isDay;out.weather=nw;}
@@ -3704,6 +3785,7 @@ function applyImport(data,mode='merge'){
     const removed=sessions.filter(s=>tomb.has(s.id)&&!(s.updatedAt&&s.updatedAt>tomb.get(s.id)));
     if(removed.length)sessions=sessions.filter(s=>!removed.includes(s));
   }
+  resplitForState();   // imported sun-split drives follow this state's night rule
   onSessionsChanged({silent:true});   // an imported log records its milestones without celebrating
   return{added,skipped};
 }
@@ -3848,6 +3930,7 @@ function openManualModal(editId=null){
     pickManualSupervisor(document.getElementById('m-sup-pick').value,false);
   }
   // Reset tag chips then apply saved tags for edits
+  setCategoryChips('m-tags','tag-chip',activeTags);
   document.querySelectorAll('#m-tags .tag-chip').forEach(chip=>{
     const isActive=activeTags.includes(chip.dataset.tag);
     chip.classList.toggle('active', isActive);
@@ -3970,7 +4053,26 @@ function fmtTime(iso){if(!iso)return'—';return new Date(iso).toLocaleTimeStrin
 function fmtDate(iso){if(!iso)return'—';return new Date(iso).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});}
 function vibrate(pattern){try{navigator.vibrate&&navigator.vibrate(pattern);}catch(e){}}
 
-const TAG_LABELS={highway:'🛣️ Highway',city:'🏙️ City',rural:'🌳 Rural',parking:'🅿️ Parking',rain:'🌧️ Rain',snow:'❄️ Snow',confident:'💪 Confident',challenging:'😰 Tough'};
+const TAG_LABELS={highway:'🛣️ Highway',city:'🏙️ City',rural:'🌳 Rural',parking:'🅿️ Parking',rain:'🌧️ Rain',snow:'❄️ Snow',confident:'💪 Confident',challenging:'😰 Tough',
+  observation:'👀 Observation',instruction:'🧑‍🏫 Instruction'};
+// Category tags (STATE_REQS[*].categories) get chips only while the state asks for them, or when the edited drive already has one.
+// They are added after the static chips with the same role, keys and toggle.
+function setCategoryChips(boxId,chipCls,activeTags=[]){
+  const box=document.getElementById(boxId);if(!box)return;
+  box.querySelectorAll('[data-cat]').forEach(c=>c.remove());
+  const want=new Set((getReqs().categories||[]).map(c=>c.tag));
+  activeTags.forEach(t=>{if(CATEGORY_TAGS.has(t))want.add(t);});
+  want.forEach(tag=>{
+    if(!TAG_LABELS[tag])return;
+    const chip=document.createElement(chipCls==='qa-chip'?'div':'span');
+    chip.className=chipCls;chip.dataset.tag=tag;chip.dataset.cat='1';
+    chip.setAttribute('role','checkbox');chip.setAttribute('aria-checked','false');chip.tabIndex=0;
+    chip.textContent=TAG_LABELS[tag];
+    chip.addEventListener('click',()=>{chip.classList.toggle('active');chip.setAttribute('aria-checked',chip.classList.contains('active'));});
+    chip.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();chip.click();}});
+    box.appendChild(chip);
+  });
+}
 function tagLabel(t){return TAG_LABELS[t]||t;}
 
 let toastTimer=null;
@@ -4078,6 +4180,7 @@ if('serviceWorker' in navigator){
     return;
   }
 
+  resplitForState();   // drives split under another state's night rule
   // ── PWA: Handle home screen shortcut (#drive) ──
   applyTheme();
   updateSkillsBadge();

@@ -39,7 +39,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (297 tests; under a minute; it starts its own server on port 4173).
+Run the suite (306 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -109,12 +109,12 @@ open the range you need.
 ### readytoroll.html — JavaScript (one `<script>` 717–3741)
 | Area | Lines | Key symbols |
 |---|---|---|
-| State requirements | 720–797 | `APP_VERSION` 720, `STATE_REQS` 725 (all 50 states + DC; audit in `docs/state-requirements.md`), `WX_DESC` 779, `wxEmoji` 790 |
+| State requirements | 720–797 | `APP_VERSION` 720, `STATE_REQS` 725 (all 50 states + DC; audit in `docs/state-requirements.md`), `CATEGORY_TAGS`/`sessionCategory` (B6, after `STATE_REQS`; OH `nightOffsetMin`, MI `checkpoints`, TX `categories`), `WX_DESC` 779, `wxEmoji` 790 |
 | Skills, milestones, themes, tips | 798–913 | `SKILLS` 800, `MILESTONES` 829, `ACCENT_COLORS` 849, `VIBE_THEMES` 858, `CAR_EMOJIS` 868, `DRIVING_TIPS` 870 |
 | App state | 914–954 | `dl_*` migration IIFE 917, `settings`/`sessions`/`skillsData`/`activeSession` 926–929, `gpsWatchId`/`wakeLock` 934, `syncStatus` 942, history filters 947–949 |
 | Persistence | 955–1045 | tombstones `addTombstones` 967, `loadTombstones` 975, `saveDeletedId` 981, `loadSettings` 991, `defaultSettings` 1005, `loadSessions`/`saveSessions` 1010–1015, `onSessionsChanged` 1024, `renderSessionViews` 1031, `loadSkillsData` 1037, `genId` 1043 |
 | Theme / accent / font | 1046–1121 | `accentHsl` 1048, WCAG maths `relLum`/`contrastRatio`/`readableHsl` 1053–1059, `applyThemeInks` 1064 (per-theme contrast inks), `applyTheme` 1090, `updateAvatar` 1102, `getTipOfDay` 1109, `handbookLinkHTML` 1115 |
-| Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189, `sessionNightMin` 1199, `computeTotals` 1206, `getTotals` 1233, `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
+| Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189 (stores `nightOffsetMin`), `resplitForState` (B6, after it: re-splits sun drives at load, state change, sync merge, import), `sessionNightMin` 1199, `computeTotals` 1206 (category drives go to `categoryHours` only), `getTotals` 1233, `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
 | GPS permission | 1251–1277 | `checkGpsPermission` 1253, `gpsWarnHTML` 1266 |
 | Cloud sync (E2E) | 1278–1686 | constants 1317 (`SYNC_KDF_ITER` 310000), `isLegacyCode` 1334 (old 8-char codes: dropped at load ~940, rejected in connect), `genSyncCode` 1335, `deriveSyncKeys` 1347, `seal`/`unseal` 1363–1369, `syncCall` 1375, `parentSummary` 1383 (allow-list!), `mergeSyncData` 1397, `createSyncCode` 1424, `connectSyncCode` 1439 (asks before merging local drives), `SYNC_MAX_BLOB` 1462, `applyRemote` 1476, `pushSync` 1485, `pullSync` 1486, `scheduleSyncPush` 1544 (4 s debounce), `disconnectSync` 1567, `syncCodeHTML` 1615, `emailSyncCode` 1661 (warns first) |
 | Supervisors (B5) | `// SUPERVISORS` banner, before Quick add | `settings.supervisors=[{id,name,license,updatedAt,removed?}]` (synced in the sealed blob, never in `parentSummary`), `liveSupervisors`/`supById`, `addSupervisor`/`updateSupervisor`/`removeSupervisor` (tombstone), `supervisorFor` (manual auto-add), `supFields`, `rememberSupervisor` (`settings.lastSupervisorId`), `cleanSupervisors`/`mergeSupervisors` (newer `updatedAt` wins; sync and import), `supChipsHTML` (quick add and drive idle `#drive-sup`), `supervisorCardInner` (`#sup-card` in settings), `fillManualSupPicker`/`pickManualSupervisor` |
@@ -122,7 +122,7 @@ open the range you need.
 | Parent read-only view | 1754–1844 | `computeEarnedMilestones` 1756, `initParentView` 1764 |
 | Records, badges, milestones, confetti | 1845–1997 | `getPersonalRecords` 1847, `updateSkillsBadge` 1878, `checkMilestones` 1889, confetti IIFE 1909–1984 (`launchConfetti` 1967), `milestonesHTML` 1985 |
 | Weekly chart and navigation | 1998–2084 | `weeklyChartHTML` 2000, `navigate` 2050, swipe handlers 2072 |
-| Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
+| Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
 | Skills view | 2343–2419 | `renderSkills` 2345, `toggleTip` 2384, `setSkill` 2390, `suggestSkill` 2406 |
 | Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 |
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
@@ -131,7 +131,7 @@ open the range you need.
 | Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355, `printLog` 3380 |
 | Weather and geocoding | 3418–3442 | `fetchJSON` 3421, `fetchWeather` 3426, `reverseGeocode` 3433 |
 | Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
-| Helpers | 3564–3633 | `esc` 3567, `haversineMeters` 3570, `routeDistMiles` 3576, `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595, `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
+| Helpers | 3564–3633 | `esc` 3567, `haversineMeters` 3570, `routeDistMiles` 3576, `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595 + `setCategoryChips` (B6, state category chips in manual and quick add), `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
 | Onboarding | 3634–3675 | `initOnboarding` 3636, `obNext` 3650, `obFocus` 3664, `obFinish` 3666 |
 | Init | 3676–3741 | service worker registration 3679, parent-view detection 3688, `#drive` shortcut 3703, GPS check 3711, pull sync on load 3717, visibility handler 3729 |
 
@@ -143,7 +143,7 @@ open the range you need.
 | `rtr-manifest.json` | 24 | PWA manifest; `#drive` shortcut; icons `rtr-icon-192.svg`, `rtr-icon-512.svg` |
 | `package.json` | | Dev-only harness: `@playwright/test`, `engines.node >=20`, scripts `test`, `test:quiet`, `serve` |
 | `tests/helpers.js` | 198 | `fakeGeolocation` 16, `seedStorage` 32, `test` fixture 52 (coverage hook, page-error check), `openApp` 74 (stubs every network call, fake sync server, strips Leaflet `integrity`), `sess` 133, `newDevice` 146, shared `drive`/`startDriving`/`manual`/`pair` 156–184, `appRoot` 196 |
-| `tests/totals.spec.js` | 111 | Hour totals, sun split across sunset/midnight/DST/time zones, manual and quick-add |
+| `tests/totals.spec.js` | 178 | Hour totals, sun split across sunset/midnight/DST/time zones, manual and quick-add, Ohio night offset and re-split |
 | `tests/sessions.spec.js` | 79 | Live drives, auto-stop, edits, deletes, tombstones |
 | `tests/milestones.spec.js` | 97 | Streaks, week streak and freezes, milestones, inclement weather, parent view |
 | `tests/importexport.spec.js` | 78 | JSON/CSV export and import, secrets kept out |
@@ -155,6 +155,7 @@ open the range you need.
 | `tests/home-drive.spec.js` | 223 | GPS permission, swipe nav, storage fallbacks, inclement codes, skills badge, timers, compass, first-run panel |
 | `tests/skills.spec.js` | 225 | Skills view, statuses, tips, suggestions |
 | `tests/supervisors.spec.js` | 216 | Saved supervisors: settings card, manual/quick-add/drive-idle pickers, two-device merge, import validation, parent and wire exclusion |
+| `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
