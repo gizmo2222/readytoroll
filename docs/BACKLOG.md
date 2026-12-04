@@ -11,6 +11,10 @@ days-to-goal fix, the legacy v1 removal and 12-month blob expiry (9836c3f, which
 the legacy clean-ups B-8 moot), the share double-tap, share bar cap and replay end (detail-settings-6/7/8),
 the toast queue (state-persist-9, quick-parent-milestones-4) and the history search focus (drive-history-7).
 
+Decided 2026-12-04 (Nick: "Go as listed"): no strikes or moves. L items are split into M steps when a
+batch reaches them, following the plans below. B5, B6 and B11 follow `docs/research.md` section 5.1 as
+their design. B16, B19 and B30 stay needs-decision until Nick answers them.
+
 Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 
 | Id | Item | Source | Size | Value | Status |
