@@ -45,7 +45,7 @@ test('the parent summary holds only progress fields', async ({ page }) => {
   }, parent);
   expect(Object.keys(data).sort()).toEqual(['driverName', 'prior', 'reqs', 'sessions', 'v']);
   expect(Object.keys(data.prior).sort()).toEqual(['night', 'total']);   // starting hours: two numbers only
-  const allowed = new Set(['id', 'startTime', 'duration', 'isNight', 'nightMin', 'distance', 'tags', 'weather']);
+  const allowed = new Set(['id', 'startTime', 'duration', 'isNight', 'nightMin', 'distance', 'tags', 'weather', 'localDate', 'localHour']);   // B25: the driver's day and hour, no zone
   for (const s of data.sessions) {
     for (const k of Object.keys(s)) expect(allowed.has(k), `unexpected field ${k}`).toBe(true);
     if (s.weather) expect(Object.keys(s.weather)).toEqual(['code']);

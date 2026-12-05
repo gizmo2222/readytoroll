@@ -1,5 +1,5 @@
 // Streaks and milestones, local-day boundaries, DST, and the parent view's progress.
-const { test, expect, openApp, sess } = require('./helpers');
+const { test, expect, openApp, sess, newDevice } = require('./helpers');
 
 // Noon (local) on each of the n days ending `endDay` days ago, built in the page's time zone
 const dailySessions = (page, n, endDay = 0) => page.evaluate(([n, endDay]) => {
@@ -188,4 +188,37 @@ test('the parent view has no inclement line where the state has no inclement rul
   await openParentView(page, 'CA', [sess({ duration: 90, weather: { code: 66 } })]);
   await expect(page.locator('.parent-inclement')).toHaveCount(0);
   await expect(page.locator('#parent-content')).not.toContainText('inclement');
+});
+
+// B25: the teen drives in Los Angeles, the parent opens the link in Tokyo (17 hours ahead). The 22:00 drives fall
+// on the next Tokyo day, so on the parent's clock the 7 days collapse to 4, nothing starts before 7 am and the
+// first week splits. localDate/localHour in the summary keep the driver's day and hour.
+test('the parent view counts streaks, Early Bird and weeks on the driver\'s clock (B25)', async ({ page, browser, baseURL }) => {
+  const store = new Map(), clock = new Date('2026-11-09T18:00:00.000Z');   // Nov 9 10:00 in LA, Nov 10 03:00 in Tokyo
+  const starts = ['2026-11-04T06:00:00Z', '2026-11-04T14:00:00Z', '2026-11-06T06:00:00Z', '2026-11-06T14:00:00Z',
+    '2026-11-08T06:00:00Z', '2026-11-08T14:00:00Z', '2026-11-09T14:00:00Z'];   // LA: Nov 3 22:00, Nov 4 06:00, ... Nov 9 06:00
+  const sessions = starts.map((startTime, i) => sess({ id: 'tz' + i, startTime, duration: 120 }));
+  await openApp(page, { store, clock, settings: { syncCode: 'ABCDEFGHJKLM' }, sessions });
+  const summary = await page.evaluate(() => parentSummary().sessions.map(s => [s.localDate, s.localHour]));
+  expect(summary[0]).toEqual(['2026-11-03', 22]);
+  expect(summary[6]).toEqual(['2026-11-09', 6]);
+  const link = await page.evaluate(async () => {
+    settings.parent = { token: toHex(randomBytes(16)), key: b64u.enc(randomBytes(32)) };
+    saveSettings(); await pushSync();
+    return `/readytoroll.html#p=${settings.parent.token}&k=${settings.parent.key}`;
+  });
+  const { ctx, page: tokyo } = await newDevice(browser, baseURL, { timezoneId: 'Asia/Tokyo' });
+  await openApp(tokyo, { store, clock });
+  await tokyo.goto(link);
+  const earned = tokyo.locator('#parent-content .milestone-badge.earned');
+  for (const label of ['7-Day Streak', 'Early Bird', 'Week Warrior']) await expect(earned.filter({ hasText: label })).toHaveCount(1);
+  await expect(tokyo.locator('#parent-content')).toContainText('Sat, Nov 7');   // the driver's date, not Sun, Nov 8
+  // Control: the same drives without the B25 fields miss all three in Tokyo
+  const without = await tokyo.evaluate(l => [...computeEarnedMilestones(l, getReqs()).earned], sessions);
+  for (const id of ['streak7', 'early', 'week10']) expect(without).not.toContain(id);
+  // A bad date falls back to the start time; a date with no hour is a drive with no clock time
+  expect(await tokyo.evaluate(() => [driveDay({ startTime: '2026-11-04T14:00:00Z', localDate: '2026-13-40' }),
+    driveHour({ startTime: '2026-11-04T14:00:00Z', localDate: '2026-11-04' }),
+    driveHour({ startTime: '2026-11-04T14:00:00Z', localDate: '2026-11-04', localHour: 24 })])).toEqual(['2026-11-04', null, null]);
+  await ctx.close();
 });

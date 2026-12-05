@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UHjm36EL3EQ89xQSJ0GJH9hQoD6eDugPNzAUpzgWuuo=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2yz0quhUdbFeTprUYn1Zp8MllC0EaC9Dpm9/LFCqAos=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -1314,9 +1314,9 @@ function computeTotals(list,now=new Date(),prior=null){
     if(s.avgSpeed){totalSpeed+=s.avgSpeed;speedCount++;}
     if(wf.rain)rainDrives++;
     if(wf.snow)snowDrives++;
-    if(s.startTime&&!s.timeUnknown&&new Date(s.startTime).getHours()<7)earlyDrives++;
+    const hr=driveHour(s);if(hr!=null&&hr<7)earlyDrives++;
     if(s.tags&&s.tags.includes('highway'))highwayDrives++;
-    if(s.startTime){const key=localDateStr(weekStart(new Date(s.startTime)));weeklyHours[key]=(weeklyHours[key]||0)+(s.duration||0)/60;}
+    const wk=driveWeek(s);if(wk)weeklyHours[wk]=(weeklyHours[wk]||0)+(s.duration||0)/60;
   }
   const bestWeekHours=Math.max(0,...Object.values(weeklyHours));
   const pr=cleanPrior(prior);
@@ -1344,9 +1344,21 @@ function newestFirst(list){return [...list].sort((a,b)=>new Date(b.startTime)-ne
 function localDateStr(d){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+// A drive's day and start hour on the driver's clock (B25). parentSummary sends localDate and localHour, so the
+// parent view's streaks, Early Bird and weekly buckets do not shift with the parent's time zone. Own drives
+// have neither field and use the device clock.
+function dayDate(str){const[y,m,d]=str.split('-').map(Number);return new Date(y,m-1,d);}
+function hasLocalDate(s){return typeof s.localDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s.localDate)&&localDateStr(dayDate(s.localDate))===s.localDate;}
+function driveDay(s){return hasLocalDate(s)?s.localDate:s.startTime?localDateStr(new Date(s.startTime)):null;}
+function driveWeek(s){const d=driveDay(s);return d?localDateStr(weekStart(dayDate(d))):null;}
+function driveHour(s){
+  if(s.timeUnknown)return null;
+  if(hasLocalDate(s))return Number.isInteger(s.localHour)&&s.localHour>=0&&s.localHour<=23?s.localHour:null;   // no hour sent: time unknown
+  return s.startTime?new Date(s.startTime).getHours():null;
+}
 
 function getStreak(list,now=new Date()){
-  const days=new Set(list.map(s=>s.startTime?localDateStr(new Date(s.startTime)):null).filter(Boolean));
+  const days=new Set(list.map(driveDay).filter(Boolean));
   const cur=new Date(now);cur.setHours(0,0,0,0);
   if(!days.has(localDateStr(cur)))cur.setDate(cur.getDate()-1);   // a streak may start today or yesterday
   let streak=0;
@@ -1358,7 +1370,7 @@ function getStreak(list,now=new Date()){
 // so the streak runs from last week until this one ends. A missed week is forgiven (a freeze) when the
 // week before it had a drive and no other freeze falls within four weeks of it: one per four weeks.
 function getWeekStreak(list,now=new Date()){
-  const weeks=new Set(list.map(s=>s.startTime?localDateStr(weekStart(new Date(s.startTime))):null).filter(Boolean));
+  const weeks=new Set(list.map(driveWeek).filter(Boolean));
   const cur=weekStart(now),thisWeek=weeks.has(localDateStr(cur));
   if(!thisWeek)cur.setDate(cur.getDate()-7);
   let count=0,frozen=0,lastFreeze=-Infinity;
@@ -1506,6 +1518,8 @@ function parentSummary() {
     sessions: sessions.map(s => ({
       id: s.id, startTime: s.startTime, duration: s.duration, isNight: !!s.isNight,
       nightMin: sessionNightMin(s), distance: s.distance || 0, tags: knownTags(s.tags),
+      localDate: localDateStr(new Date(s.startTime)),   // the driver's calendar day and hour (B25): no zone, no place
+      ...(s.timeUnknown ? {} : { localHour: new Date(s.startTime).getHours() }),
       ...(s.weather && s.weather.code != null ? { weather: { code: s.weather.code } } : {}),
     })),
   };
@@ -2103,7 +2117,7 @@ async function initParentView(token){
         ${recent.length?recent.map(s=>`<div class="parent-session-row">
           <div class="ps-icon ${s.isNight?'s-night':'s-day'}">${s.isNight?'🌙':'☀️'}</div>
           <div class="ps-info">
-            <div class="ps-title">${fmtDate(s.startTime)}</div>
+            <div class="ps-title">${fmtDate(hasLocalDate(s)?dayDate(s.localDate):s.startTime)}</div>
             <div class="ps-meta">${s.isNight?'Night':'Day'}${s.tags&&s.tags.length?' · '+s.tags.map(t=>esc(tagLabel(t))).join(', '):''}</div>
           </div>
           <div class="ps-dur">${fmtDur(s.duration)}</div>
