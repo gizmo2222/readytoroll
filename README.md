@@ -221,8 +221,29 @@ It reports to `coverage/mutation-<port>.txt`.
 
 Pushes to `master` trigger `.github/workflows/deploy.yml` which:
 1. Increments the patch version in `version.txt` (e.g. `1.4.7` → `1.4.8`)
-2. Stamps the new version into `readytoroll.html` (`const APP_VERSION`)
+2. Stamps the new version into the `<meta name="rtr-version">` of `readytoroll.html` (not the script, whose CSP hash must hold)
 3. Commits `version.txt` back to the repo (ignored by the workflow trigger via `paths-ignore`)
 4. Uploads `readytoroll.html`, `rtr-sync.php` and the offline-app files (`rtr-service-worker.js`, `rtr-manifest.json`, `rtr-icon-*.svg`) to the server via SFTP. The server's SSH host keys are pinned in `.github/known_hosts` (refresh with `ssh-keyscan metacrystal.com` if the host changes them).
 
 Pull with rebase before pushing (`git pull --rebase origin master`), since every deploy pushes a version-bump commit.
+
+### Manual hosting step: frame-ancestors (B30)
+
+The app refuses to run inside a frame: framed, it hides itself and shows a link to open it in its own tab
+(`FRAMED` at the top of the script). A `<meta>` CSP cannot carry `frame-ancestors`, so the real header has to
+come from the server. The deploy never writes or uploads a docroot `.htaccess`, because `readytoroll.html`
+shares the metacrystal.com docroot and that file belongs to the whole site. To add the header by hand, in the
+hosting panel or in the site's own `.htaccess`, scoped to the app's files only:
+
+```apache
+<FilesMatch "^(readytoroll\.html|rtr-.*)$">
+  Header always set Content-Security-Policy "frame-ancestors 'none'"
+  Header always set X-Frame-Options "DENY"
+</FilesMatch>
+```
+
+Check it afterwards:
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing -Method Head https://metacrystal.com/readytoroll.html).Headers['Content-Security-Policy']
+```

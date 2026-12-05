@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NEGdoieKfE7xJ3pAZ2x01eG/rVWE4GAkl3oBSc7b7R8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eveU58HtYCMbw0NlRkdtPcUZvEkgz7qJfzJus/S3hUs=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -393,6 +393,9 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .qa-dn-btn.sel-day{background:var(--amber-lt);border-color:var(--amber);color:var(--amber-ink)}
 .qa-dn-btn.sel-night{background:var(--purple-lt);border-color:var(--purple);color:var(--purple-ink)}
 /* ── 24. Parent read-only view ── */
+html.rtr-framed body>*:not(#frame-guard){display:none!important}
+#frame-guard{max-width:420px;margin:60px auto;padding:24px;text-align:center;font-size:1rem;line-height:1.5;color:var(--text)}
+#frame-guard a{display:inline-block;margin-top:12px;padding:12px 20px;border-radius:99px;background:var(--accent);color:var(--on-accent,#fff);font-weight:700;text-decoration:none}
 #parent-overlay{display:none;position:fixed;inset:0;z-index:5000;background:var(--bg);overflow-y:auto}
 #parent-overlay.show{display:block}
 .parent-wrap{max-width:440px;margin:0 auto;padding:20px 16px 48px}
@@ -779,6 +782,18 @@ body{display:flex;flex-direction:column;overflow:hidden}
 
 <script>
 'use strict';
+
+// B30: refuse to run inside a frame (clickjacking). A meta CSP cannot carry frame-ancestors, and the docroot
+// .htaccess belongs to the whole site, so this guard stands in until the hosting sends the header. Framed, the
+// app's markup is hidden, a link to open it directly is shown, and init (sync, drives, onboarding) never runs.
+const FRAMED=(()=>{try{return window.top!==window.self;}catch(e){return true;}})();
+if(FRAMED){
+  document.documentElement.classList.add('rtr-framed');
+  const g=document.createElement('div');g.id='frame-guard';g.setAttribute('role','alert');
+  const p=document.createElement('p');p.textContent='ReadyToRoll only runs in its own tab, which keeps your drives and sync code safe.';
+  const a=document.createElement('a');a.href=location.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open ReadyToRoll';
+  g.append(p,a);document.body.append(g);
+}
 
 // The deploy stamps the version into the rtr-version <meta>, not into this script, so the script's CSP hash holds
 const APP_VERSION = document.querySelector('meta[name="rtr-version"]')?.content || '';
@@ -4885,7 +4900,7 @@ document.addEventListener('keydown',e=>{
 // INIT
 // ═══════════════════════════════════════════════════
 // ── PWA: Register Service Worker ──
-if('serviceWorker' in navigator){
+if('serviceWorker' in navigator&&!FRAMED){
   // Scope limited to this page, so the worker never touches the rest of metacrystal.com
   navigator.serviceWorker.register('./rtr-service-worker.js',{scope:'./readytoroll.html'}).catch(()=>{});
   navigator.serviceWorker.addEventListener('message', e => {
@@ -4895,6 +4910,7 @@ if('serviceWorker' in navigator){
 
 // ── Check for parent view ──
 (function(){
+  if(FRAMED)return;   // B30: the frame guard above has replaced the page
   // New links carry the token in the fragment (#p=…&k=…); links made before B20 use ?parent=…#k=…
   // A parent link opened in a tab already showing the app only changes the hash: load it properly
   addEventListener('hashchange',()=>{if(new URLSearchParams(location.hash.slice(1)).get('p'))location.reload();});
