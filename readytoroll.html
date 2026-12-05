@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KMab47hV3CFA4q1z3jDpIhqwf9YjFnIyoyUyXR3XL8Q=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NEGdoieKfE7xJ3pAZ2x01eG/rVWE4GAkl3oBSc7b7R8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -327,6 +327,9 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .first-run .fr-sub{font-size:.74rem;font-weight:500;color:var(--muted);margin-top:2px}
 .pace-card .pace-lbl{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px}
 .pace-card .pace-main{font-size:.95rem;line-height:1.35}
+.late-stat{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:.82rem;color:var(--muted)}
+.late-stat strong{color:var(--text)}
+.curfew-line{background:var(--purple-lt);border:1.5px solid var(--purple);border-radius:10px;padding:8px 14px;font-size:.82rem;color:var(--purple-ink);font-weight:600;margin-bottom:10px;text-align:center}
 .pace-card .pace-goal{font-size:.8rem;font-weight:600;margin-top:6px}
 .nudge-card{border-left:4px solid var(--amber)}
 .nudge-card .nudge-text{font-size:.92rem;line-height:1.4;margin-bottom:10px}
@@ -1301,6 +1304,16 @@ function resplitForState(){
 function sessionNightMin(s){
   if(s.nightMin!=null&&isFinite(s.nightMin))return Math.max(0,Math.min(+s.nightMin,s.duration||0));
   return s.isNight?(s.duration||0):0;
+}
+// B29: minutes driven in the local late-night window (11 pm to 4 am, the hours telematics insurers flag). Each
+// minute is read at its midpoint with getHours, so DST days hold. Shown on this device only, never in parentSummary.
+const LATE_FROM_H=23,LATE_TO_H=4;
+function lateNightMinutes(s){
+  const st=Date.parse(s&&s.startTime),dur=Math.min(Math.floor(Number(s&&s.duration)||0),24*60);
+  if(!isFinite(st)||dur<=0)return 0;
+  let n=0;
+  for(let i=0;i<dur;i++){const h=new Date(st+i*60000+30000).getHours();if(h>=LATE_FROM_H||h<LATE_TO_H)n++;}
+  return n;
 }
 
 // Pure: totals for any list of drives (own drives, or the parent view's copy)
@@ -2537,6 +2550,7 @@ function renderDashboard(){
         <div class="stat-box" style="flex:1"><div class="val">${totals.maxSpeed.toFixed(0)}</div><div class="lbl">Top Speed</div></div>
         <div class="stat-box" style="flex:1"><div class="val">${totals.avgSpeed.toFixed(0)}</div><div class="lbl">Avg Speed</div></div>
       </div>`:''}
+      ${(()=>{const late=sessions.reduce((a,x)=>a+lateNightMinutes(x),0);return late>0?`<div class="late-stat" id="late-night-stat">🌌 <strong>${fmtDur(late)}</strong> driven late at night (11 pm to 4 am)</div>`:'';})()}
     </div>
     ${goalCard(reqs,totals)}
     ${certCardHTML(reqs,totals)}
@@ -2688,7 +2702,8 @@ function reminderCardInner(){
     <div style="font-size:.8rem;color:var(--muted);line-height:1.4">Pick your usual practice days. The calendar file adds a weekly event with an alert 15 minutes before, so your phone reminds you even when the app is closed.</div>
     <div class="rem-days" id="rem-days" role="group" aria-labelledby="rem-label">${REM_DAY_NAMES.map((n,i)=>`<span class="tag-chip${on.has(i)?' active':''}" data-day="${i}" role="checkbox" aria-checked="${on.has(i)}" tabindex="0" data-click="toggleReminderDay" data-arg="${i}" data-keyclick>${n}</span>`).join('')}</div>
     <div class="form-group"><label for="rem-time">Time</label><input id="rem-time" type="time" value="${reminderTime()}" data-change="setReminderTime"></div>
-    <button class="btn-outline" id="rem-ics-btn" data-click="downloadReminders" style="width:100%">📅 Add to Calendar (.ics)</button>`;
+    <button class="btn-outline" id="rem-ics-btn" data-click="downloadReminders" style="width:100%">📅 Add to Calendar (.ics)</button>
+    <div class="form-group" style="margin-top:14px"><label for="curfew-time">Curfew warning (optional)</label><input id="curfew-time" type="time" value="${curfewTime()}" data-change="setCurfew" aria-describedby="curfew-hint"><div id="curfew-hint" style="font-size:.75rem;color:var(--muted);margin-top:4px;line-height:1.4">During a live drive you get a heads-up 30 and 15 minutes before, and when it passes. Clear the time to turn it off. Check your state's permit rules for the real limit.</div></div>`;
 }
 function toggleReminderDay(i){
   const on=new Set(reminderDays());on.has(i)?on.delete(i):on.add(i);
@@ -2697,6 +2712,41 @@ function toggleReminderDay(i){
   if(chip){chip.classList.toggle('active',on.has(i));chip.setAttribute('aria-checked',on.has(i));}
 }
 function setReminderTime(v){if(/^([01]\d|2[0-3]):[0-5]\d$/.test(v)){settings.reminderTime=v;saveSettings();}}
+// Curfew (B29): device-only 'HH:MM' or ''. The live drive tick warns once per stage (30 min, 15 min, past) per drive.
+const HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
+function curfewTime(){return HHMM.test(settings.curfew||'')?settings.curfew:'';}
+function setCurfew(v){
+  if(v&&!HHMM.test(v))return;
+  settings.curfew=v||'';saveSettings();
+  toast(v?`Curfew warning set for ${fmtTime(curfewAt(new Date()).toISOString())}`:'Curfew warning off');
+}
+// The curfew moment nearest to now: minutes to it fall in (-720,720]. Built with setHours so DST days hold.
+function curfewAt(now){
+  const[h,m]=(curfewTime()||'00:00').split(':').map(Number);
+  const at=new Date(now);at.setHours(h,m,0,0);
+  const diff=(at-now)/60000;
+  if(diff>720)at.setDate(at.getDate()-1);else if(diff<=-720)at.setDate(at.getDate()+1);
+  return at;
+}
+function minutesToCurfew(now=new Date()){return curfewTime()?(curfewAt(now)-now)/60000:null;}
+let curfewWarned={id:null,rank:0};
+function curfewStage(min){return min==null?0:min<=0?3:min<=15?2:min<=30?1:0;}
+function curfewLineText(min){
+  const at=fmtTime(curfewAt(new Date()).toISOString());
+  return min>0?`🕚 Curfew ${at} · ${Math.ceil(min)} min left`:`🕚 Curfew ${at} has passed`;
+}
+function checkCurfew(now=new Date()){
+  const s=activeSession,min=minutesToCurfew(now);
+  const line=document.getElementById('curfew-line');
+  if(line){const show=min!=null&&min<=60;line.hidden=!show;if(show)line.textContent=curfewLineText(min);}
+  if(!s||min==null)return;
+  if(curfewWarned.id!==s.id)curfewWarned={id:s.id,rank:0};
+  const rank=curfewStage(min);
+  if(rank>curfewWarned.rank){
+    curfewWarned.rank=rank;
+    toast(rank===3?'Curfew has passed. Finish up and park safely.':`Curfew in ${Math.ceil(min)} minutes. Time to head home.`,5000);
+  }
+}
 // iCalendar text for weekly drive slots (RFC 5545): one repeating event in floating local time, CRLF lines
 function reminderICS(days,time,now=new Date()){
   const p=n=>String(n).padStart(2,'0');
@@ -3076,6 +3126,7 @@ function renderDrivePanel(){
       ${s.weather?`<span class="nowrap">${wxEmoji(s.weather.code)} ${esc(s.weather.temp)}°F</span>`:''}
       <span style="overflow:hidden;text-overflow:ellipsis">${esc(s.startLocation?.city||s.startLocation?.address||'📍 Locating…')}</span>
     </div>
+    <div id="curfew-line" class="curfew-line" hidden></div>
     <div id="stop-notice" role="status" aria-live="polite"></div>
     <button class="btn-big btn-stop" data-click="stopDrive">Stop Drive</button>
     ${backfillHTML(s)}`;
@@ -3205,6 +3256,7 @@ async function launchDriveRuntime(){
     const el=document.getElementById('drive-timer');
     if(el)el.textContent=fmtElapsed(activeSession.startTime);
     if(++_driveTick%30===0)checkStopDetection(); // idle check every 30s
+    checkCurfew();
   },1000);
   const s=activeSession;
   if(navigator.geolocation&&s&&s.route.length){
@@ -3502,6 +3554,7 @@ function showSessionDetail(id){
       <div class="detail-item"><div class="di-label">Distance</div><div class="di-val">${(s.distance||0).toFixed(2)} mi</div></div>
       <div class="detail-item"><div class="di-label">Conditions</div><div class="di-val">${(()=>{const {n,split}=nightSplit(s);return split?`☀️ ${fmtDur(s.duration-n)} · 🌙 ${fmtDur(n)}`:(s.isNight?'🌙 Night':'☀️ Day');})()}</div></div>
       <div class="detail-item"><div class="di-label">Weather</div><div class="di-val nowrap">${s.weather?wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F':'—'}</div></div>
+      ${(()=>{const late=lateNightMinutes(s);return late>0?`<div class="detail-item" id="d-late"><div class="di-label">Late night</div><div class="di-val">🌌 ${fmtDur(late)} after 11 pm</div></div>`:'';})()}
       ${Number.isFinite(s.maxSpeed)&&s.maxSpeed>0?`<div class="detail-item"><div class="di-label">Top Speed</div><div class="di-val">${s.maxSpeed.toFixed(0)} mph</div></div>`:''}
       ${Number.isFinite(s.avgSpeed)&&s.avgSpeed>0?`<div class="detail-item"><div class="di-label">Avg Speed</div><div class="di-val">${s.avgSpeed.toFixed(0)} mph</div></div>`:''}
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
@@ -3956,7 +4009,7 @@ async function clearAllData(){
 // EXPORT / IMPORT / PRINT
 // ═══════════════════════════════════════════════════
 // Sync secrets stay on the device: an export file can be emailed or uploaded anywhere
-const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge'];
+const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge','curfew'];
 function exportPayload(){
   const s={...settings};for(const k of DEVICE_ONLY_SETTINGS)delete s[k];
   return{settings:s,sessions,skills:skillsData,deleted:tombstoneList(),exported:new Date().toISOString()};
@@ -4793,7 +4846,7 @@ const ACTIONS={
   // home and dashboard
   toast:el=>toast(el.dataset.arg), toggleGoalCard:()=>toggleGoalCard(),
   startDrive:()=>startDrive(), openQuickModal:()=>openQuickModal(), openManualModal:()=>openManualModal(),
-  toggleReminderDay:el=>toggleReminderDay(+el.dataset.arg), setReminderTime:el=>setReminderTime(el.value),
+  toggleReminderDay:el=>toggleReminderDay(+el.dataset.arg), setReminderTime:el=>setReminderTime(el.value), setCurfew:el=>setCurfew(el.value),
   downloadReminders:()=>downloadReminders(), dismissNudge:()=>dismissNudge(),
   shareCertificate:()=>shareCertificate(),
   // skills
