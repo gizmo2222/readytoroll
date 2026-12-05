@@ -84,6 +84,31 @@ test('nav buttons switch the visible view', async ({ page }) => {
   await expect(page.locator('#home-view')).not.toHaveClass(/active/);
 });
 
+test('nav labels are readable (11px+ at 375px), never overflow their button at medium or large font, and the nav stays 60px or less', async ({ page }) => {
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 700 });
+    await openApp(page);
+    for (const size of ['medium', 'large']) {
+      const r = await page.evaluate(sz => {
+        settings.fontSize = sz; applyTheme();
+        const btns = [...document.querySelectorAll('.nav-btn')];
+        return {
+          nav: document.getElementById('nav').getBoundingClientRect().height,
+          font: parseFloat(getComputedStyle(btns[0]).fontSize),
+          upper: getComputedStyle(btns[0]).textTransform,
+          overflow: btns.filter(b => b.scrollWidth > b.clientWidth).map(b => b.dataset.view),
+          widths: btns.map(b => Math.round(b.getBoundingClientRect().width)),
+        };
+      }, size);
+      expect(r.nav).toBeLessThanOrEqual(60);
+      expect(r.overflow).toEqual([]);
+      expect(r.upper).toBe('none');
+      expect(r.font).toBeGreaterThanOrEqual(width === 320 ? 10.5 : 11);
+      expect(Math.max(...r.widths) - Math.min(...r.widths)).toBeLessThanOrEqual(1);   // equal shares
+    }
+  }
+});
+
 test('storage loaders fall back on corrupt JSON, and legacy tombstones load as an id set', async ({ page }) => {
   await openApp(page, { deleted: ['old1', { id: 'new1', at: '2026-10-01T00:00:00.000Z' }] });
   const r = await page.evaluate(() => {
