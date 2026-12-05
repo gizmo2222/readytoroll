@@ -99,7 +99,7 @@ open the range you need.
 | Area | Lines | Key symbols |
 |---|---|---|
 | Head | 1–16 | CSP `<meta>` 5 (`script-src` by hash, no `unsafe-inline`; style-src keeps it), `<meta name="rtr-version">` 6, Leaflet with SRI |
-| CSS tokens and themes | 16–66 | `:root` 18, `[data-theme="dark"]` 32, `contrast` 38, reduced motion 51; pastel/neon/retro/midnight themes 285–288 |
+| CSS tokens and themes | 16–66 | `:root` 18, `[data-theme="dark"]` 32, `contrast` 38, reduced motion 51; pastel/neon/retro/midnight themes 285–288, then theme art (B32: retro warm header, neon glow on header, ring and big buttons; neon `--shadow` glows) |
 | Nav, views, cards | 67–127 | `#nav` 69, `.view` 79–85 (slide animations), `.card` 89, `.start-fab` 126 |
 | Drive map and overlays | 128–160 | `#drive-map` 130, `#compass-el` 151, `.car-map-marker` 155, hue slider 156 |
 | Modals and toasts | 213–280 | `.modal-overlay` 215, `.modal-sheet` 217 (bottom sheets), elevation/replay 235, `#onboard-sheet` 243, `.toast` 278 |
@@ -162,6 +162,7 @@ open the range you need.
 | `tests/supervisors.spec.js` | 216 | Saved supervisors: settings card, manual/quick-add/drive-idle pickers, two-device merge, import validation, parent and wire exclusion |
 | `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/focus-restore.spec.js` | | B31: typing, focus and caret across theme/font/car re-renders, stored value wins, keyboard Enter on swatches, car options, font buttons, filter chips and sort |
+| `tests/theme-art.spec.js` | | B32: retro header colours at 4.5:1, neon glow, swatch ring and hairline (Dark on midnight), slider thumb ring |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
