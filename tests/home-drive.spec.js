@@ -352,3 +352,20 @@ test('with wake lock available the screen row is ticked and cannot be unticked',
   await screen.click();
   await expect(screen).toHaveAttribute('aria-checked', 'true');
 });
+
+test('drive map shows a placeholder when Leaflet did not load; the drive still records (B26)', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-05T18:00:00Z') });
+  await page.evaluate(() => { window.__L = window.L; window.L = undefined; navigate('drive'); startDrive(); });
+  await page.waitForFunction(() => window.__geo.watchers.size > 0);
+  await page.evaluate(() => window.__geo.emit(34.05, -118.24, 12));
+  await page.evaluate(() => window.__geo.emit(34.051, -118.24, 12));
+  await expect(page.locator('#drive-map .map-fallback')).toHaveCount(1);
+  await expect(page.locator('#drive-map .map-fallback')).toContainText('still being recorded');
+  await page.evaluate(() => renderDrive());
+  await expect(page.locator('#drive-map .map-fallback')).toHaveCount(1);   // not stacked on re-render
+  await expect(page.locator('#compass-el')).toHaveCount(1);
+  expect(await page.evaluate(() => [driveMap, activeSession.route.length])).toEqual([null, 2]);
+  await page.evaluate(() => { window.L = window.__L; renderDrive(); });
+  await expect(page.locator('#drive-map .map-fallback')).toHaveCount(0);
+  expect(await page.evaluate(() => driveMap !== null)).toBe(true);
+});

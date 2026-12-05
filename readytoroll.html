@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2yz0quhUdbFeTprUYn1Zp8MllC0EaC9Dpm9/LFCqAos=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+4mLut8LPrm2wf9qdf/zY7Cs7zA5KRb4ZswGkXUpJGI=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -233,6 +233,9 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .modal-header h3{font-size:.98rem;font-weight:700}
 .close-btn{background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--muted);padding:4px;line-height:1;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 #detail-map{height:200px}
+/* B26: shown in place of the map when Leaflet (a CDN script) did not load */
+.map-fallback{height:100%;min-height:160px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:var(--muted);font-size:.85rem;line-height:1.5;background:var(--bg)}
+#drive-map>.map-fallback{position:absolute;inset:0}
 .modal-body{padding:16px}
 .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .di-label{font-size:.62rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;margin-bottom:2px}
@@ -460,6 +463,10 @@ body{display:flex;flex-direction:column;overflow:hidden}
   .nav-btn{max-width:144px}
   .modal-overlay.open{align-items:center;justify-content:center}
   .modal-sheet{max-width:640px;border-radius:20px;max-height:90dvh}
+  #detail-map{height:260px}
+  .detail-grid{grid-template-columns:repeat(4,1fr)}
+  .detail-charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .detail-charts>.elevation-wrap:only-child{grid-column:1/-1}
 }
   </style>
 </head>
@@ -3004,6 +3011,22 @@ function thinRoute(route){
 
 const OSM_TILES='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 function initDriveMap(){
+  const mapDiv=document.getElementById('drive-map');
+  let fb=mapDiv.querySelector('.map-fallback');
+  if(!leafletReady()){   // B26: the drive still records; only the map is missing
+    if(!fb)mapDiv.insertAdjacentHTML('beforeend',mapFallbackHTML(MAP_OFFLINE+'<br>Your drive is still being recorded.'));
+    return;
+  }
+  if(fb)fb.remove();
+  try{drawDriveMap();}
+  catch(e){
+    console.warn('Map:',e);
+    if(driveMap){try{driveMap.remove();}catch{}driveMap=null;}
+    drivePolyline=null;drivePosMarker=null;
+    mapDiv.insertAdjacentHTML('beforeend',mapFallbackHTML(MAP_OFFLINE+'<br>Your drive is still being recorded.'));
+  }
+}
+function drawDriveMap(){
   driveMap=L.map('drive-map',{zoomControl:true,attributionControl:true});
   L.tileLayer(OSM_TILES,{attribution:'© <a href="https://openstreetmap.org">OSM</a>',crossOrigin:true}).addTo(driveMap);
   drivePolyline=L.polyline([],{color:'var(--accent)',weight:4,opacity:.85}).addTo(driveMap);
@@ -3486,8 +3509,7 @@ function showSessionDetail(id){
     </div>
     <div class="notes-label" id="detail-tags-label">Tags</div>
     ${detailTagChipsHTML(s.tags)}
-    ${speedHTML}
-    ${elevHTML}
+    ${speedHTML||elevHTML?`<div class="detail-charts">${speedHTML}${elevHTML}</div>`:''}
     <div class="notes-label">Notes</div>
     <textarea id="detail-notes" aria-label="Session notes" placeholder="Add notes…">${esc(s.notes||'')}</textarea>
   `;
@@ -3541,13 +3563,24 @@ function buildSpeedSVG(route){
 function routePoints(s){
   return Array.isArray(s?.route)?s.route.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])):[];
 }
+// B26: Leaflet loads from a CDN, so offline or blocked there is no L; the map area says so instead of staying blank
+function leafletReady(){return typeof L!=='undefined'&&!!L&&typeof L.map==='function';}
+function mapFallbackHTML(msg){return`<div class="map-fallback" role="note">${msg}</div>`;}
+const MAP_OFFLINE='🗺️ Map unavailable right now.';
 function initDetailMap(s){
   if(detailMap){detailMap.remove();detailMap=null;}
-  const pts=routePoints(s);
-  if(pts.length<2){
-    document.getElementById('detail-map').innerHTML='<div style="height:200px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.85rem;background:var(--bg)">No route recorded</div>';
-    return;
-  }
+  const el=document.getElementById('detail-map'),pts=routePoints(s);
+  if(pts.length<2){el.innerHTML=mapFallbackHTML('No route recorded');return;}
+  const offline=()=>{
+    if(detailMap){try{detailMap.remove();}catch{}detailMap=null;}
+    el.innerHTML=mapFallbackHTML(MAP_OFFLINE+'<br>The route is saved and shows when the map loads.');
+    const rb=document.getElementById('replay-btn');if(rb)rb.style.display='none';
+  };
+  if(!leafletReady()){offline();return;}
+  el.innerHTML='';
+  try{drawDetailMap(pts);}catch(e){console.warn('Map:',e);offline();}
+}
+function drawDetailMap(pts){
   detailMap=L.map('detail-map',{zoomControl:false,attributionControl:false});
   L.tileLayer(OSM_TILES,{crossOrigin:true}).addTo(detailMap);
   const latlngs=pts.map(p=>[p[0],p[1]]);
