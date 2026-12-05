@@ -320,3 +320,37 @@ test('share card progress bar never draws past 100%', async ({ page }) => {
   });
   expect(hits).toBe(0);
 });
+
+// B26: Leaflet is a CDN script; when it is missing or throws, the detail map says so and replay is hidden
+test('detail map shows a placeholder when Leaflet did not load, or throws', async ({ page }) => {
+  const route = Array.from({ length: 8 }, (_, i) => pt(i, 10 + i, 20 + i));
+  await openApp(page, { sessions: [sess({ id: 'm1', route })] });
+  await page.evaluate(() => { window.__L = window.L; window.L = undefined; });
+  await open(page, 'm1');
+  await expect(page.locator('#detail-map .map-fallback')).toContainText('Map unavailable');
+  await expect(page.locator('#replay-btn')).toBeHidden();
+  expect(await page.evaluate(() => detailMap)).toBeNull();
+  await page.evaluate(() => { closeModal(); window.L = { map() { throw new Error('boom'); } }; });
+  await open(page, 'm1');
+  await expect(page.locator('#detail-map .map-fallback')).toContainText('route is saved');
+  await page.evaluate(() => { closeModal(); window.L = window.__L; });
+  await open(page, 'm1');   // Leaflet back: the placeholder goes and the map is drawn
+  await expect(page.locator('#detail-map .map-fallback')).toHaveCount(0);
+  await expect(page.locator('#replay-btn')).toBeVisible();
+  expect(await page.evaluate(() => detailMap !== null)).toBe(true);
+});
+
+test('desktop detail: four-column facts and the two charts side by side (B26)', async ({ page }) => {
+  const route = Array.from({ length: 8 }, (_, i) => pt(i, 10 + i, 20 + i));
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await openApp(page, { sessions: [sess({ id: 'c1', route })] });
+  await open(page, 'c1');
+  const cols = await page.evaluate(() => [getComputedStyle(document.querySelector('.detail-grid')).gridTemplateColumns.split(' ').length,
+    getComputedStyle(document.querySelector('.detail-charts')).display]);
+  expect(cols).toEqual([4, 'grid']);
+  const boxes = await body(page).locator('.detail-charts > .elevation-wrap').evaluateAll(els => els.map(e => e.getBoundingClientRect().top));
+  expect(boxes).toHaveLength(2);
+  expect(Math.abs(boxes[0] - boxes[1])).toBeLessThan(2);   // same row
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.detail-charts')).display)).toBe('block');
+});
