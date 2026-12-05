@@ -271,3 +271,37 @@ test('font size buttons expose aria-pressed for the active size', async ({ page 
   await expect(page.locator('.font-size-btn', { hasText: 'Large' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.font-size-btn', { hasText: 'Small' })).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('B28: theme and car grids wrap into even rows, Data and Danger sit in cards, skills say Learning, weather stays with its temperature', async ({ page }) => {
+  const rows = sel => page.evaluate(q => {
+    const by = {};
+    for (const el of document.querySelectorAll(q)) { const t = Math.round(el.getBoundingClientRect().top); by[t] = (by[t] || 0) + 1; }
+    return Object.values(by);
+  }, sel);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openSettings(page, { sessions: [sess({ id: 'w1', supervisor: 'Aunt May Longname-Example', weather: { code: 61, temp: 54 } })] });
+  expect(await rows('.car-option')).toEqual([4, 4]);
+  expect(await rows('.theme-swatch')).toEqual([4, 3]);
+  expect(await rows('#rem-days .tag-chip')).toEqual([4, 3]);
+  for (const q of ['.car-option', '.theme-swatch', '#rem-days .tag-chip']) {
+    const small = await page.evaluate(s => [...document.querySelectorAll(s)].filter(e => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44; }).length, q);
+    expect(small).toBe(0);
+  }
+  await expect(page.locator('#data-card .section-title')).toContainText('Data');
+  await expect(page.locator('#data-card [data-click="exportJSON"]')).toBeVisible();
+  await expect(page.locator('#danger-card [data-click="clearAllData"]')).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 900 });
+  expect(await rows('.car-option')).toEqual([8]);
+  expect(await rows('.theme-swatch')).toEqual([7]);
+  expect(await rows('#rem-days .tag-chip')).toEqual([7]);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.evaluate(() => { navigate('skills'); renderSkills(); });
+  await expect(page.locator('.skills-summary')).toContainText('Learning');
+  await expect(page.locator('.skills-summary')).not.toContainText('In Progress');
+
+  await page.evaluate(() => { navigate('history'); renderHistory(); });
+  const wx = page.locator('.s-meta .nowrap').first();
+  await expect(wx).toHaveText(/54°F/);
+  expect(await wx.evaluate(e => { const r = e.getClientRects(); return { ws: getComputedStyle(e).whiteSpace, lines: r.length }; })).toEqual({ ws: 'nowrap', lines: 1 });
+});

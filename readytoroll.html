@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+4mLut8LPrm2wf9qdf/zY7Cs7zA5KRb4ZswGkXUpJGI=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KMab47hV3CFA4q1z3jDpIhqwf9YjFnIyoyUyXR3XL8Q=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -332,7 +332,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .nudge-card .nudge-text{font-size:.92rem;line-height:1.4;margin-bottom:10px}
 .nudge-card .nudge-btns{display:flex;gap:8px;flex-wrap:wrap}
 .nudge-card .nudge-btns button{flex:1;min-height:44px}
-.rem-days{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.rem-days{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:6px;margin:6px 0 12px}
 .rem-days .tag-chip{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .backup-line{display:block;width:100%;min-height:44px;margin:6px 0 4px;padding:10px 12px;background:none;border:1px solid var(--border);border-radius:10px;color:var(--muted);font:inherit;font-size:.78rem;text-align:left;cursor:pointer}
 .backup-line.stale{color:var(--amber-ink);background:var(--amber-lt);border-color:transparent}
@@ -348,12 +348,14 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .milestone-badge:not(.earned){cursor:pointer}
 .milestone-badge:not(.earned):active{opacity:.6}
 /* ── 20. Settings extras ── */
-.theme-swatches{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.theme-swatches{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:10px;margin-top:8px}
 .theme-swatch{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .theme-swatch-circle{width:40px;height:40px;border-radius:50%;border:3px solid transparent;transition:border-color .15s;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
 .theme-swatch.active .theme-swatch-circle{border-color:var(--text)}
 .theme-swatch-label{font-size:.58rem;font-weight:600;color:var(--muted)}
-.car-picker{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.car-picker{display:grid;grid-template-columns:repeat(4,44px);gap:8px;margin-top:8px}
+.nowrap{white-space:nowrap}
+@media (min-width:520px){.theme-swatches{grid-template-columns:repeat(7,minmax(44px,1fr))}.car-picker{grid-template-columns:repeat(8,44px)}.rem-days{grid-template-columns:repeat(7,minmax(44px,1fr))}}
 .car-option{width:44px;height:44px;border-radius:12px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.5rem;cursor:pointer;background:var(--card);transition:all .15s}
 .car-option.active{border-color:var(--accent);background:var(--accent-lt)}
 .handbook-link{display:flex;align-items:center;gap:6px;margin-top:10px;background:var(--accent-lt);color:var(--accent-ink);text-decoration:none;font-size:.8rem;font-weight:600;padding:8px 12px;border-radius:8px}
@@ -2827,7 +2829,7 @@ function sessionRowHTML(s, showSwipeDelete=true){
     <div class="s-icon ${s.isNight?'s-night':'s-day'}">${s.isNight?'🌙':'☀️'}</div>
     <div class="s-info">
       <div class="s-title">${esc(addr)}</div>
-      <div class="s-meta">${fmtDate(s.startTime)} · ${fmtTime(s.startTime)}${s.supervisor?' · 👤 '+esc(s.supervisor):''}${s.weather?' · '+wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F':''}</div>
+      <div class="s-meta">${fmtDate(s.startTime)} · ${fmtTime(s.startTime)}${s.supervisor?' · 👤 '+esc(s.supervisor):''}${s.weather?' · <span class="nowrap">'+wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F</span>':''}</div>
       ${s.tags&&s.tags.length?`<div class="session-tags">${s.tags.map(t=>`<span class="session-tag">${esc(tagLabel(t))}</span>`).join('')}</div>`:''}
     </div>
     <div class="s-dur">${fmtDur(s.duration)}</div>
@@ -2853,7 +2855,7 @@ function renderSkills(){
   document.getElementById('skills-content').innerHTML=`
     <div class="skills-summary">
       <div class="skills-summary-box"><div class="sv" style="color:var(--green-ink)">${mastered}</div><div class="sl">Mastered</div></div>
-      <div class="skills-summary-box"><div class="sv" style="color:var(--amber-ink)">${inProg}</div><div class="sl">In Progress</div></div>
+      <div class="skills-summary-box"><div class="sv" style="color:var(--amber-ink)">${inProg}</div><div class="sl">Learning</div></div>
       <div class="skills-summary-box"><div class="sv" style="color:var(--muted)">${total-mastered-inProg}</div><div class="sl">Not Started</div></div>
     </div>
     <button class="suggest-btn" data-click="suggestSkill">🎯 Suggest a Skill to Practice</button>
@@ -3071,7 +3073,7 @@ function renderDrivePanel(){
     </div>
     <div class="drive-meta">
       <span class="badge ${s.isNight?'night':'day'}">${s.isNight?'🌙 Night':'☀️ Day'}</span>
-      ${s.weather?`<span>${wxEmoji(s.weather.code)} ${esc(s.weather.temp)}°F</span>`:''}
+      ${s.weather?`<span class="nowrap">${wxEmoji(s.weather.code)} ${esc(s.weather.temp)}°F</span>`:''}
       <span style="overflow:hidden;text-overflow:ellipsis">${esc(s.startLocation?.city||s.startLocation?.address||'📍 Locating…')}</span>
     </div>
     <div id="stop-notice" role="status" aria-live="polite"></div>
@@ -3499,7 +3501,7 @@ function showSessionDetail(id){
       <div class="detail-item"><div class="di-label">Duration</div><div class="di-val">${fmtDur(s.duration)}</div></div>
       <div class="detail-item"><div class="di-label">Distance</div><div class="di-val">${(s.distance||0).toFixed(2)} mi</div></div>
       <div class="detail-item"><div class="di-label">Conditions</div><div class="di-val">${(()=>{const {n,split}=nightSplit(s);return split?`☀️ ${fmtDur(s.duration-n)} · 🌙 ${fmtDur(n)}`:(s.isNight?'🌙 Night':'☀️ Day');})()}</div></div>
-      <div class="detail-item"><div class="di-label">Weather</div><div class="di-val">${s.weather?wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F':'—'}</div></div>
+      <div class="detail-item"><div class="di-label">Weather</div><div class="di-val nowrap">${s.weather?wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F':'—'}</div></div>
       ${Number.isFinite(s.maxSpeed)&&s.maxSpeed>0?`<div class="detail-item"><div class="di-label">Top Speed</div><div class="di-val">${s.maxSpeed.toFixed(0)} mph</div></div>`:''}
       ${Number.isFinite(s.avgSpeed)&&s.avgSpeed>0?`<div class="detail-item"><div class="di-label">Avg Speed</div><div class="di-val">${s.avgSpeed.toFixed(0)} mph</div></div>`:''}
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
@@ -3840,7 +3842,8 @@ function renderSettings(){
       <div class="section-title" style="margin-top:0">☁️ Cloud Sync</div>
       ${syncCodeHTML()}
     </div>
-    <div class="section-title">💾 Data</div>
+    <div class="card" id="data-card">
+    <div class="section-title" style="margin-top:0">💾 Data</div>
     <div class="btn-row">
       <button class="btn-outline" data-click="exportJSON">Export JSON</button>
       <button class="btn-outline" data-click="exportCSV">Export CSV</button>
@@ -3855,8 +3858,11 @@ function renderSettings(){
     ${progressLeft(getReqs(),getTotals()).allMet?`<div class="btn-row" style="margin-top:10px">
       <button class="btn-outline" id="print-cert-btn" data-click="printLog" data-arg="certificate">🎓 Print certificate</button>
     </div>`:''}
-    <div class="section-title">⚠️ Danger Zone</div>
-    <div class="btn-row"><button class="btn-danger" data-click="clearAllData">Clear All Data</button></div>
+    </div>
+    <div class="card" id="danger-card">
+      <div class="section-title" style="margin-top:0">⚠️ Danger Zone</div>
+      <div class="btn-row"><button class="btn-danger" data-click="clearAllData">Clear All Data</button></div>
+    </div>
     <div style="height:24px"></div>
     <div style="text-align:center;font-size:.68rem;color:var(--muted);line-height:1.7">Hour requirements sourced from IIHS and state DMV sites.<br>Always verify with your state's official DMV.</div>
     <div style="text-align:center;margin-top:10px;font-size:.65rem;color:var(--muted);opacity:.6">ReadyToRoll v${APP_VERSION}</div>
