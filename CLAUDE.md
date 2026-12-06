@@ -18,7 +18,8 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 
 ## Storage
 `localStorage` keys: `rtr_settings`, `rtr_sessions`, `rtr_skills`, `rtr_milestones`, `rtr_deleted`,
-`rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all).
+`rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all),
+`rtr_coaching` (B35, device-only smoothness counts `{[sessionId]:{brakes,starts,at}}`, written only while `settings.coaching` is on: never on the session, synced, exported or in `parentSummary`; removed with its drive, by undo-aware delete, by `pruneCoaching` when sync or import drops the drive, and on clear all).
 `rtr_settings.priorTotal`/`priorNight` hold hours logged before the app (B18): per device like `customTotal`, not in the teen sync blob; `parentSummary` sends them as `prior:{total,night}` only.
 B34: a session may carry `reflect:{mood:1-3,well,work}` (synced and exported with the drive); `rtr_settings.agreement` (the driving agreement) rides in the sealed blob beside `supervisors` and exports; `rtr_settings.reflectSkip` is device-only. None of them is in `parentSummary`.
 (tombstones `[{id,at}]`; older builds stored plain id strings). Old `dl_*` keys are migrated once at load.
@@ -42,7 +43,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (423 tests; under a minute; it starts its own server on port 4173).
+Run the suite (434 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -128,6 +129,7 @@ open the range you need.
 | Weekly chart and navigation | 1998–2084 | `weeklyChartHTML` 2000, `navigate` 2050, swipe handlers 2072 |
 | Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
 | Skills view | 2343–2419 | `renderSkills` 2345, `toggleTip` 2384, `setSkill` 2390, `suggestSkill` 2406 |
+| Smoothness coaching (B35) | `// SMOOTHNESS COACHING` banner, before Crash safety | `settings.coaching` (device-only), `COACH_KEY` `rtr_coaching`, `coachFix` (called from `handleFirstFix` and `onPosition` before the 5 m filter: good fixes, accuracy < 30 m, 1-5 s apart, over 7 mph/s, a brake only from over 5 mph, one event per run; live counts on `activeSession.coach`, deleted in `stopDrive`), `coachingFor`/`setCoaching`/`takeCoaching`/`pruneCoaching` (in `onSessionsChanged`), `undoCoach` (held for Undo), `coachNoteHTML` (`#coach-note` on home after the drive), `coachDetailHTML` (`#d-coach`), `openCoachTips` (Skills, braking tip open), `coachCardInner` (`#coach-card` in Settings) |
 | Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 (thins the route with `thinRoute`, next to `routeSegments`, after computing the distance) |
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
@@ -166,6 +168,7 @@ open the range you need.
 | `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/focus-restore.spec.js` | | B31: typing, focus and caret across theme/font/car re-renders, stored value wins, keyboard Enter on swatches, car options, font buttons, filter chips and sort |
 | `tests/theme-art.spec.js` | | B32: retro header colours at 4.5:1, neon glow, swatch ring and hairline (Dark on midnight), slider thumb ring |
+| `tests/coaching.spec.js` | | B35: off by default, hard brake/start counting (accuracy, gaps, one event per run), home line and detail with braking tips, Settings toggle, never on the wire/sealed blob/parent summary/exports, delete with undo, sync removal, Clear all, short drive |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
