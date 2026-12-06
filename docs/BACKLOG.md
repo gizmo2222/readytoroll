@@ -174,6 +174,26 @@ deploy stamp leaves the hash alone; the print window has no script (it inherits 
 (different two-device tests each time) on master before B21 as well; not caused by B21, worth a look. Screenshot audit (phone, 7 themes, 14 screens): no CSP errors.
 **Batch 2026-12-05 (B27-B28).** 394 tests: 393 passed, 1 skipped (symlink). B29 left todo at the context limit; its row holds the plan.
 
+## Designs taken without asking (Nick's standing instruction, 2026-12-06)
+
+**B34 Reflection, agreement, lesson plans.** (a) Reflection: an optional `reflect:{mood:1-3,well,work}` on a session
+(texts capped at 280), so it rides in the sealed sync blob and exports with the drive; `cleanImportedSession` checks it;
+`parentSummary` never carries it. A `#reflect-card` on home asks about the newest drive ended under 12 hours ago that has
+no reflection; Skip stores its id in the device-only `settings.reflectSkip`. The detail modal shows and edits it.
+(b) Agreement: `settings.agreement={rules:[ids],custom:[<=5 strings of 120],teen,adult,signedAt,updatedAt}` from an
+`AGREEMENT_RULES` list in our own words (phone away, seat belts, passengers, night limits, no impairment, speed, what
+happens when a rule is broken). It rides in the sealed blob beside `supervisors` (newer `updatedAt` wins), exports and
+imports through `cleanImportedSettings`, and stays out of `parentSummary`. A `#agreement-card` in Settings edits it.
+(c) Lesson plans: a fixed `LESSONS` list (8 steps, parking lot to highway and night), each naming `SKILLS` ids; a
+`#lessons-card` in the Skills view shows each lesson's progress from `skillsData` and marks the next one. No new storage.
+
+**B35 Smoothness coaching.** Off by default; `settings.coaching` is device-only (`DEVICE_ONLY_SETTINGS`). While on,
+`onPosition` counts hard brakes and hard starts from GPS speed between fixes 1-5 s apart (change over 7 mph/s, accuracy
+under 30 m, speed over 5 mph before a brake). Counts live in a new device-only key `rtr_coaching` `{[sessionId]:{brakes,starts,at}}`:
+never in the session object, the sync blob, exports or `parentSummary`; removed with its drive and on Clear all. The teen
+sees them in the detail modal and a calm line after the drive ("2 hard brakes - try braking earlier"), with a link to the
+braking skill tips. The CLAUDE.md storage list gains `rtr_coaching`.
+
 ## How the L items split
 
 **B7 State-form print.** (1) The `FORMS` map, the hook in `printLog` with the generic table as the fallback,
