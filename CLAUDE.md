@@ -20,6 +20,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 `localStorage` keys: `rtr_settings`, `rtr_sessions`, `rtr_skills`, `rtr_milestones`, `rtr_deleted`,
 `rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all).
 `rtr_settings.priorTotal`/`priorNight` hold hours logged before the app (B18): per device like `customTotal`, not in the teen sync blob; `parentSummary` sends them as `prior:{total,night}` only.
+B34: a session may carry `reflect:{mood:1-3,well,work}` (synced and exported with the drive); `rtr_settings.agreement` (the driving agreement) rides in the sealed blob beside `supervisors` and exports; `rtr_settings.reflectSkip` is device-only. None of them is in `parentSummary`.
 (tombstones `[{id,at}]`; older builds stored plain id strings). Old `dl_*` keys are migrated once at load.
 
 ## Build, run, test (Windows PowerShell 5.1)
@@ -41,7 +42,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (402 tests; under a minute; it starts its own server on port 4173).
+Run the suite (423 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -120,6 +121,7 @@ open the range you need.
 | GPS permission | 1251–1277 | `checkGpsPermission` 1253, `gpsWarnHTML` 1266 |
 | Cloud sync (E2E) | 1278–1686 | constants 1317 (`SYNC_KDF_ITER` 310000), `isLegacyCode` 1334 (old 8-char codes: dropped at load ~940, rejected in connect), `genSyncCode` 1335, `deriveSyncKeys` 1347 (also the HKDF write secret), `writeKeyFor` (B20, after it: HMAC of a blob id, sent as `X-Write-Key`), `seal`/`unseal` 1363–1369, `syncCall` 1375 (`writeKey` header for put and delete), `parentSummary` 1383 (allow-list!), `mergeSyncData` 1397, `createSyncCode` 1424, `connectSyncCode` 1439 (asks before merging local drives), `SYNC_MAX_BLOB` 1462, `applyRemote` 1476, `pushSync` 1485 (a 403 or 410 on the parent put drops the link), `pullSync` 1486, `scheduleSyncPush` 1544 (4 s debounce), `disconnectSync` 1567, `parentLinkURL` (`#p=token&k=key`; parent detection at init also reads old `?parent=` links and reloads on a `#p=` hashchange), `syncCodeHTML` 1615, `emailSyncCode` 1661 (warns first) |
 | Supervisors (B5) | `// SUPERVISORS` banner, before Quick add | `settings.supervisors=[{id,name,license,updatedAt,removed?}]` (synced in the sealed blob, never in `parentSummary`), `liveSupervisors`/`supById`, `addSupervisor`/`updateSupervisor`/`removeSupervisor` (tombstone), `supervisorFor` (manual auto-add), `supFields`, `rememberSupervisor` (`settings.lastSupervisorId`), `cleanSupervisors`/`mergeSupervisors` (newer `updatedAt` wins; sync and import), `supChipsHTML` (quick add and drive idle `#drive-sup`), `supervisorCardInner` (`#sup-card` in settings), `fillManualSupPicker`/`pickManualSupervisor` |
+| Reflection, agreement, lessons (B34) | `// REFLECTION, AGREEMENT, LESSONS (B34)` banner, after Supervisors | `cleanReflect`, `reflectTarget` (newest drive ended under 12 h ago, not reflected or skipped), `reflectCardHTML` (`#reflect-card` on home; draft in `reflectDraft`), `detailReflectHTML` (read back by `saveNotes`); `AGREEMENT_RULES`, `cleanAgreement`/`mergeAgreement` (newer `updatedAt` wins; sync and import), `setAgreement` (an edit clears `signedAt`), `agreementCardInner` (`#agreement-card` in settings); `LESSONS` (8 steps of `SKILLS` ids), `lessonsCardHTML` (`#lessons-card` in the Skills view, progress from `skillsData`) |
 | Quick add | 1687–1753 | `openQuickModal` 1689, `selectQaDur`/`selectQaDN` 1710–1720, `qaAutoDN` (B22: Day/Night from the sun over the backdated interval until tapped), `saveQuickDrive` 1730 |
 | Parent read-only view | 1754–1844 | `computeEarnedMilestones` 1756, `initParentView` 1764 |
 | Records, badges, milestones, confetti | 1845–1997 | `getPersonalRecords` 1847, `updateSkillsBadge` 1878, `checkMilestones` 1889, confetti IIFE 1909–1984 (`launchConfetti` 1967), `milestonesHTML` 1985 |
@@ -160,6 +162,7 @@ open the range you need.
 | `tests/skills.spec.js` | 225 | Skills view, statuses, tips, suggestions |
 | `tests/prior-hours.spec.js` | 86 | Starting hours (B18): totals and `driveHours`, settings clamp, milestones, import/export, parent view, printed record line, certificate |
 | `tests/supervisors.spec.js` | 216 | Saved supervisors: settings card, manual/quick-add/drive-idle pickers, two-device merge, import validation, parent and wire exclusion |
+| `tests/reflect-agreement.spec.js` | 216 | B34: reflection save/skip/edit, agreement card and signing, two-device merge, import cleaning, parent and wire exclusion, lesson plan progress |
 | `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/focus-restore.spec.js` | | B31: typing, focus and caret across theme/font/car re-renders, stored value wins, keyboard Enter on swatches, car options, font buttons, filter chips and sort |
 | `tests/theme-art.spec.js` | | B32: retro header colours at 4.5:1, neon glow, swatch ring and hairline (Dark on midnight), slider thumb ring |

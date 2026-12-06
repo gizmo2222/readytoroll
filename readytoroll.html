@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-O526o3Fr53o/RmU8l0KGWnFJMxPeUSAoYNu19oJIhsY=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-p35pmmvf+Qeis+9kQln5qK1Lpguoz1ESNJ7BXm3jn6s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -396,6 +396,28 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .drive-sup{width:100%;max-width:420px;margin-bottom:16px}
 .drive-sup-label{font-weight:700;margin-bottom:8px}
 #drive-pre .sup-chips{justify-content:center}
+/* B34: reflection, agreement, lesson plan */
+.reflect-card{border-left:4px solid var(--accent)}
+.reflect-moods{margin:10px 0 12px}
+.agr-rules{display:flex;flex-direction:column;gap:2px;margin:10px 0}
+.agr-rule{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.86rem;line-height:1.4;cursor:pointer}
+.agr-rule input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--accent)}
+.agr-custom-row .sup-info{font-size:.86rem;line-height:1.4}
+.agr-status{font-size:.82rem;color:var(--muted);margin:4px 0 10px;overflow-wrap:anywhere}
+.agr-signed{color:var(--green-ink);font-weight:600}
+.lesson-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lesson{border:1.5px solid var(--border);border-radius:10px;padding:10px 12px}
+.lesson-next{border-color:var(--accent)}
+.lesson-head{display:flex;align-items:center;gap:8px}
+.lesson-num{width:24px;height:24px;flex:0 0 24px;border-radius:99px;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700}
+.lesson-done .lesson-num{background:var(--green);color:var(--on-green)}
+.lesson-next .lesson-num{background:var(--accent);color:var(--on-accent)}
+.lesson-title{flex:1;min-width:0;font-weight:700;font-size:.9rem}
+.lesson-badge{font-size:.7rem;font-weight:700;color:var(--accent-ink);border:1.5px solid var(--accent);border-radius:99px;padding:2px 8px}
+.lesson-frac{font-size:.78rem;color:var(--muted);font-weight:600}
+.lesson-where{font-size:.76rem;color:var(--muted);margin:4px 0 6px;line-height:1.4}
+.lesson-bar{height:6px;border-radius:99px;background:var(--bg);overflow:hidden}
+.lesson-bar div{height:100%;background:var(--green);border-radius:99px}
 .qa-dn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .qa-dn-btn{border:1.5px solid var(--border);background:var(--card);border-radius:10px;padding:13px 10px;text-align:center;cursor:pointer;font-weight:600;font-size:.88rem;transition:all .15s;line-height:1.4}
 .qa-dn-btn.sel-day{background:var(--amber-lt);border-color:var(--amber);color:var(--amber-ink)}
@@ -1575,6 +1597,7 @@ function parentSummary() {
 // beats any copy last edited before it, and deletes are kept so they reach every device.
 function mergeSyncData(data) {
   mergeSupervisors(data && data.supervisors);   // the supervisor list rides in the sealed blob: newer updatedAt wins per id
+  mergeAgreement(data && data.agreement);   // so does the driving agreement (B34), as one record
   const tomb = addTombstones(loadTombstones(), data && data.deleted);
   const byId = new Map(sessions.map(s => [s.id, s]));
   let added = 0, changed = 0, removed = 0;
@@ -1674,7 +1697,7 @@ async function pushSyncNow() {
     const cur = await syncCall('get', { id });
     if (cur.ok && cur.blob) { applyRemote(await unseal(key, cur.blob)); }
     else if (cur.status !== 404) throw new Error(cur.error || 'Pull failed');
-    const sealSync = () => seal(key, { v: 2, sessions, deleted: tombstoneList(), supervisors: supList(), parent: settings.parent || null, parentAt: settings.parentAt || 0 });
+    const sealSync = () => seal(key, { v: 2, sessions, deleted: tombstoneList(), supervisors: supList(), agreement: settings.agreement || null, parent: settings.parent || null, parentAt: settings.parentAt || 0 });
     const blob = await sealSync();
     if (blob.length > SYNC_MAX_BLOB) { syncStatus = 'big'; updateSyncUI(); return false; }
     const wk = await writeKeyFor(settings.syncCode, id);
@@ -1995,6 +2018,200 @@ function pickManualSupervisor(id,focus=true){
 }
 // Drive idle: the pick is remembered at once and copied onto the drive by startDrive
 function pickDriveSupervisor(el){rememberSupervisor(markSupChip(el));syncPreSupItem();}
+
+// ═══════════════════════════════════════════════════
+// REFLECTION, AGREEMENT, LESSONS (B34)
+// ═══════════════════════════════════════════════════
+// Reflection: an optional session.reflect={mood:1-3,well,work} (texts capped at 280). It lives on the drive, so it
+// rides in the sealed sync blob and exports with it; parentSummary never carries it. Home asks once about the newest
+// drive if it ended under 12 hours ago and has none; Skip keeps that id in the device-only settings.reflectSkip.
+const REFLECT_MAX=280,REFLECT_HOURS=12;
+const REFLECT_MOODS=[{v:1,e:'😕',l:'Tough'},{v:2,e:'🙂',l:'Okay'},{v:3,e:'😄',l:'Great'}];
+function cleanReflect(r){
+  if(!r||typeof r!=='object'||Array.isArray(r))return null;
+  const mood=Number.isInteger(r.mood)&&r.mood>=1&&r.mood<=3?r.mood:null;
+  const txt=v=>typeof v==='string'?v.trim().slice(0,REFLECT_MAX):'';
+  const well=txt(r.well),work=txt(r.work);
+  if(mood==null&&!well&&!work)return null;
+  const out={well,work};if(mood!=null)out.mood=mood;
+  return out;
+}
+function sessionEndMs(s){const e=Date.parse(s&&s.endTime);return Number.isFinite(e)?e:Date.parse(s&&s.startTime)+(Number(s&&s.duration)||0)*60000;}
+// The drive home asks about, or null
+function reflectTarget(now=Date.now()){
+  if(activeSession||!sessions.length)return null;
+  const s=newestFirst(sessions)[0];
+  if(!s||s.reflect||s.id===settings.reflectSkip)return null;
+  const age=now-sessionEndMs(s);
+  return age>=-60000&&age<REFLECT_HOURS*3600000?s:null;
+}
+let reflectDraft={id:null,mood:null,well:'',work:''};   // home card typing survives a re-render (a sync pull, a timer)
+function moodChipsHTML(groupId,selected,label){
+  return`<div class="qa-chips reflect-moods" id="${groupId}" role="radiogroup" aria-label="${label}">${REFLECT_MOODS.map(m=>
+    `<div class="qa-chip${m.v===selected?' active':''}" role="radio" tabindex="0" aria-checked="${m.v===selected}" data-arg="${m.v}" data-click="pickReflectMood" data-keyclick><span aria-hidden="true">${m.e}</span> ${m.l}</div>`).join('')}</div>`;
+}
+function reflectFieldsHTML(prefix,r){
+  return`<div class="form-group"><label for="${prefix}-well">What went well?</label><textarea id="${prefix}-well" maxlength="${REFLECT_MAX}" rows="2" data-input="reflectInput">${esc(r.well||'')}</textarea></div>
+    <div class="form-group"><label for="${prefix}-work">What to work on next time?</label><textarea id="${prefix}-work" maxlength="${REFLECT_MAX}" rows="2" data-input="reflectInput">${esc(r.work||'')}</textarea></div>`;
+}
+function reflectCardHTML(now=Date.now()){
+  const s=reflectTarget(now);if(!s)return'';
+  if(reflectDraft.id!==s.id)reflectDraft={id:s.id,mood:null,well:'',work:''};
+  return`<div class="card reflect-card" id="reflect-card">
+    <div class="section-title" style="margin-top:0" id="reflect-title">💭 How did that drive go?</div>
+    <p class="sup-help">${fmtDate(s.startTime)} · ${fmtDur(s.duration)}. A quick note for you and your supervisor; it never shows in the parent view.</p>
+    ${moodChipsHTML('reflect-mood',reflectDraft.mood,'How the drive felt')}
+    ${reflectFieldsHTML('reflect',reflectDraft)}
+    <div class="btn-row"><button class="btn-outline" data-click="skipReflect">Skip</button><button class="btn-save-notes" data-click="saveReflectCard">Save</button></div>
+  </div>`;
+}
+function readMood(groupId){const a=document.querySelector('#'+groupId+' .qa-chip.active');return a?Number(a.dataset.arg):null;}
+// A mood chip: tap to pick, tap the picked one again to clear
+function pickReflectMood(el){
+  const on=!el.classList.contains('active');
+  el.parentElement.querySelectorAll('.qa-chip').forEach(c=>{const x=on&&c===el;c.classList.toggle('active',x);c.setAttribute('aria-checked',x?'true':'false');});
+  if(el.parentElement.id==='reflect-mood')reflectDraft.mood=readMood('reflect-mood');
+}
+function reflectInput(el){if(el.id==='reflect-well')reflectDraft.well=el.value;else if(el.id==='reflect-work')reflectDraft.work=el.value;}
+function readReflect(prefix,moodId){
+  return cleanReflect({mood:readMood(moodId),well:document.getElementById(prefix+'-well')?.value,work:document.getElementById(prefix+'-work')?.value});
+}
+function saveReflectCard(){
+  const id=reflectDraft.id,s=sessions.find(x=>x.id===id);if(!s)return;
+  const r=readReflect('reflect','reflect-mood');
+  if(!r){toast('Pick a mood or write a line, or tap Skip');return;}
+  s.reflect=r;s.updatedAt=new Date().toISOString();
+  reflectDraft={id:null,mood:null,well:'',work:''};
+  onSessionsChanged();toast('Reflection saved');
+}
+function skipReflect(){
+  if(!reflectDraft.id)return;
+  settings.reflectSkip=reflectDraft.id;saveSettings();
+  reflectDraft={id:null,mood:null,well:'',work:''};
+  const c=document.getElementById('reflect-card');if(c)c.remove();
+}
+function detailReflectHTML(s){
+  const r=s.reflect||{};
+  return`<div class="notes-label" id="detail-reflect-label">Reflection</div>
+    ${moodChipsHTML('detail-mood',r.mood||null,'How the drive felt')}
+    ${reflectFieldsHTML('detail',r)}`;
+}
+
+// Agreement: settings.agreement={rules:[ids],custom:[<=5 strings of 120],teen,adult,signedAt,updatedAt}. Synced in
+// the sealed blob beside supervisors (the newer updatedAt wins), exported, cleaned on import, never in parentSummary.
+const AGREEMENT_RULES=[
+  {id:'phone',text:'My phone is out of reach and silent while I drive. A passenger handles maps and music.'},
+  {id:'belts',text:'The car does not move until everyone inside is buckled up.'},
+  {id:'passengers',text:'I only carry friends once we both agree I am ready, and never more than the law allows.'},
+  {id:'night',text:'After dark I drive only on the routes and until the time we have agreed on.'},
+  {id:'impaired',text:'I never drive when tired, unwell or after alcohol, drugs or drowsy medicine, and I never ride with a driver who has.'},
+  {id:'speed',text:'I keep to the limit and slow down for rain, fog, darkness and busy streets.'},
+  {id:'broken',text:'If a rule gets broken, we talk it over calmly and agree on what changes, such as pausing drives for a while.'},
+];
+const AGR_CUSTOM_MAX=5,AGR_CUSTOM_LEN=120,AGR_NAME_LEN=60;
+function cleanAgreement(a){
+  if(!a||typeof a!=='object'||Array.isArray(a))return null;
+  const known=new Set(AGREEMENT_RULES.map(r=>r.id));
+  const rules=Array.isArray(a.rules)?[...new Set(a.rules.filter(id=>typeof id==='string'&&known.has(id)))]:[];
+  const custom=Array.isArray(a.custom)?a.custom.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim().slice(0,AGR_CUSTOM_LEN)).slice(0,AGR_CUSTOM_MAX):[];
+  const name=v=>typeof v==='string'?v.trim().slice(0,AGR_NAME_LEN):'';
+  return{rules,custom,teen:name(a.teen),adult:name(a.adult),signedAt:cleanIso(a.signedAt)||'',updatedAt:cleanIso(a.updatedAt)||EPOCH_ISO};
+}
+function agreement(){return cleanAgreement(settings.agreement)||{rules:[],custom:[],teen:'',adult:'',signedAt:'',updatedAt:EPOCH_ISO};}
+// Merge another device's or a backup's copy: the newer updatedAt wins. Returns true when it changed.
+function mergeAgreement(remote){
+  const r=cleanAgreement(remote);if(!r)return false;
+  const mine=settings.agreement&&typeof settings.agreement==='object'?settings.agreement:null;
+  if(mine&&!((r.updatedAt||'')>(mine.updatedAt||'')))return false;
+  settings.agreement=r;saveSettings();renderAgreementCard();
+  return true;
+}
+// Any edit after signing asks for the signatures again. A name edit (a change event, often fired by tapping Sign)
+// only refreshes the status line, so the button under the finger is not replaced mid-click.
+function setAgreement(patch,keepSigned,statusOnly){
+  const a=agreement();
+  settings.agreement={...a,...patch,signedAt:keepSigned?(patch.signedAt||a.signedAt):'',updatedAt:supStamp(a.updatedAt)};
+  saveSettings();scheduleSyncPush();
+  if(!statusOnly)return renderAgreementCard();
+  const st=document.getElementById('agr-status'),b=document.getElementById('agr-sign');
+  if(st){st.className='agr-status';st.textContent='Not signed yet. Pick your rules, add both names, then sign together.';}
+  if(b)b.textContent='Sign agreement';
+}
+function agreementCardInner(){
+  const a=agreement(),on=new Set(a.rules);
+  const signed=a.signedAt&&a.teen&&a.adult?`<p class="agr-status agr-signed" id="agr-status">✍️ Signed by ${esc(a.teen)} and ${esc(a.adult)} on ${fmtDate(a.signedAt)}</p>`
+    :`<p class="agr-status" id="agr-status">Not signed yet. Pick your rules, add both names, then sign together.</p>`;
+  return`<div class="section-title" style="margin-top:0" id="agr-label">🤝 Driving Agreement</div>
+    <p class="sup-help">House rules you and your supervisor agree on. They sync to your own devices, encrypted, and never show in the parent view.</p>
+    <div class="agr-rules" role="group" aria-labelledby="agr-label">${AGREEMENT_RULES.map(r=>
+      `<label class="agr-rule"><input type="checkbox" data-arg="${r.id}" data-change="toggleAgreementRule"${on.has(r.id)?' checked':''}><span>${esc(r.text)}</span></label>`).join('')}</div>
+    <div id="agr-custom">${a.custom.map((t,i)=>`<div class="sup-row agr-custom-row"><div class="sup-info">${esc(t)}</div><button class="btn-outline sup-btn" data-arg="${i}" aria-label="Remove rule ${i+1}" data-click="removeAgreementRule">Remove</button></div>`).join('')}</div>
+    ${a.custom.length<AGR_CUSTOM_MAX?`<div class="form-group" style="margin-top:10px"><label for="agr-custom-new">Your own rule (optional)</label><input id="agr-custom-new" type="text" maxlength="${AGR_CUSTOM_LEN}" placeholder="e.g. Text when I arrive"></div>
+    <button class="btn-outline" style="width:100%;margin-bottom:14px" data-click="addAgreementRule">Add rule</button>`:''}
+    <div class="form-group"><label for="agr-teen">Teen driver</label><input id="agr-teen" type="text" maxlength="${AGR_NAME_LEN}" value="${esc(a.teen)}" data-change="saveAgreementNames"></div>
+    <div class="form-group"><label for="agr-adult">Supervising adult</label><input id="agr-adult" type="text" maxlength="${AGR_NAME_LEN}" value="${esc(a.adult)}" data-change="saveAgreementNames"></div>
+    ${signed}
+    <button class="btn-save-notes" id="agr-sign" style="width:100%" data-click="signAgreement">${a.signedAt?'Sign again':'Sign agreement'}</button>`;
+}
+function renderAgreementCard(){if(document.getElementById('agreement-card'))keepUiState('#agreement-card',()=>{document.getElementById('agreement-card').innerHTML=agreementCardInner();},{typed:true});}
+function toggleAgreementRule(el){
+  const set=new Set(agreement().rules);el.checked?set.add(el.dataset.arg):set.delete(el.dataset.arg);
+  setAgreement({rules:AGREEMENT_RULES.map(r=>r.id).filter(id=>set.has(id))});
+}
+function addAgreementRule(){
+  const n=document.getElementById('agr-custom-new');if(!n)return;
+  const t=n.value.trim().slice(0,AGR_CUSTOM_LEN);
+  if(!t){toast('Write the rule first');n.focus();return;}
+  const a=agreement();if(a.custom.length>=AGR_CUSTOM_MAX)return;
+  n.value='';
+  setAgreement({custom:[...a.custom,t]});
+  document.getElementById('agr-custom-new')?.focus();
+}
+function removeAgreementRule(i){const a=agreement();setAgreement({custom:a.custom.filter((_,j)=>j!==i)});}
+function saveAgreementNames(){
+  const a=agreement(),teen=(document.getElementById('agr-teen')?.value||'').trim().slice(0,AGR_NAME_LEN),adult=(document.getElementById('agr-adult')?.value||'').trim().slice(0,AGR_NAME_LEN);
+  if(teen===a.teen&&adult===a.adult)return;
+  setAgreement({teen,adult},false,true);
+}
+function signAgreement(){
+  saveAgreementNames();
+  const a=agreement();
+  if(!a.rules.length&&!a.custom.length){toast('Pick at least one rule first');return;}
+  if(!a.teen||!a.adult){toast('Add both names to sign');document.getElementById(a.teen?'agr-adult':'agr-teen')?.focus();return;}
+  setAgreement({signedAt:new Date().toISOString()},true);
+  toast('Agreement signed 🤝');
+}
+
+// Lesson plans: a fixed order from parking lot to highway and night, each naming SKILLS ids. Progress is read from
+// skillsData (mastered skills); no storage of its own.
+const LESSONS=[
+  {id:'lot',title:'Empty parking lot',where:'A big quiet lot on a weekend morning',skills:['steering','braking','acceleration','parking_lot']},
+  {id:'streets',title:'Quiet neighborhood streets',where:'Low-speed streets with stop signs',skills:['turns','intersections','signs','scanning']},
+  {id:'turnaround',title:'Backing and turning around',where:'A wide, empty side street',skills:['reverse','three_point','u_turn']},
+  {id:'parking',title:'Parking',where:'Lots and streets with open spaces',skills:['angle_park','parallel','hill_park']},
+  {id:'traffic',title:'Busier roads',where:'Main roads at a calm time of day',skills:['speed','following','lane_change','sharing','roundabout']},
+  {id:'highway',title:'Highway',where:'A highway outside rush hour',skills:['merging','highway','exit']},
+  {id:'conditions',title:'Rain and rough roads',where:'Wet days and rural roads, with extra space',skills:['rain','gravel','emergency']},
+  {id:'night',title:'Night driving',where:'Familiar roads after dark first',skills:['night']},
+];
+function lessonProgress(){
+  return LESSONS.map(l=>({...l,done:l.skills.filter(id=>skillsData[id]?.status==='mastered').length}));
+}
+function lessonsCardHTML(){
+  const list=lessonProgress(),next=list.find(l=>l.done<l.skills.length);
+  const label=id=>(SKILLS.find(s=>s.id===id)||{label:id}).label;
+  return`<div class="card lessons-card" id="lessons-card">
+    <div class="section-title" style="margin-top:0">🗺️ Lesson Plan</div>
+    <p class="sup-help">${next?`Up next: lesson ${list.indexOf(next)+1}, ${next.title}. Mark skills Mastered below to move on.`:'Every lesson done. Nice work! 🏁'}</p>
+    <ol class="lesson-list">${list.map((l,i)=>{
+      const all=l.done===l.skills.length,isNext=next&&l.id===next.id;
+      return`<li class="lesson${isNext?' lesson-next':''}${all?' lesson-done':''}" data-lesson="${l.id}"${isNext?' aria-current="step"':''}>
+        <div class="lesson-head"><span class="lesson-num" aria-hidden="true">${all?'✓':i+1}</span><span class="lesson-title">${l.title}</span>${isNext?'<span class="lesson-badge">Up next</span>':''}<span class="lesson-frac">${l.done}/${l.skills.length}</span></div>
+        <div class="lesson-where">${l.where} · ${l.skills.map(label).join(', ')}</div>
+        <div class="lesson-bar" aria-hidden="true"><div style="width:${Math.round(l.done/l.skills.length*100)}%"></div></div>
+      </li>`;}).join('')}</ol>
+  </div>`;
+}
 
 // ═══════════════════════════════════════════════════
 // QUICK ADD
@@ -2493,6 +2710,7 @@ function renderHome(){
         </div>
       </div>
     </div>
+    ${reflectCardHTML()}
     ${homeNudgeHTML()}
     ${certCardHTML(reqs,totals)}
     ${paceHTML}
@@ -2933,6 +3151,7 @@ function renderSkills(){
       <div class="skills-summary-box"><div class="sv" style="color:var(--muted)">${total-mastered-inProg}</div><div class="sl">Not Started</div></div>
     </div>
     <button class="suggest-btn" data-click="suggestSkill">🎯 Suggest a Skill to Practice</button>
+    ${lessonsCardHTML()}
     ${cats.map(cat=>{
       const catSkills=SKILLS.filter(s=>s.cat===cat);
       const catMastered=catSkills.filter(s=>skillsData[s.id]?.status==='mastered').length;
@@ -3589,6 +3808,7 @@ function showSessionDetail(id){
     <div class="notes-label" id="detail-tags-label">Tags</div>
     ${detailTagChipsHTML(s.tags)}
     ${speedHTML||elevHTML?`<div class="detail-charts">${speedHTML}${elevHTML}</div>`:''}
+    ${detailReflectHTML(s)}
     <div class="notes-label">Notes</div>
     <textarea id="detail-notes" aria-label="Session notes" placeholder="Add notes…">${esc(s.notes||'')}</textarea>
   `;
@@ -3821,6 +4041,7 @@ function closeModal(){
 function saveNotes(id){
   const s=sessions.find(x=>x.id===id);if(!s)return;
   s.notes=document.getElementById('detail-notes').value;
+  if(document.getElementById('detail-mood')){const r=readReflect('detail','detail-mood');if(r)s.reflect=r;else delete s.reflect;}
   const box=document.getElementById('detail-tags');
   if(box){
     // Tags without a chip here (unknown ones) stay; every shown chip is read back.
@@ -3916,6 +4137,7 @@ function renderSettingsView(){
       <div class="form-group"><label for="s-car-nick">Nickname (optional)</label><input id="s-car-nick" type="text" value="${esc(settings.carNickname||'')}" placeholder="e.g. Betty, The Beast" data-change="saveSettingsForm"></div>
     </div>
     <div class="card" id="sup-card">${supervisorCardInner()}</div>
+    <div class="card" id="agreement-card">${agreementCardInner()}</div>
     <div class="card" id="reminder-card">${reminderCardInner()}</div>
     <div class="card">
       <div class="section-title" style="margin-top:0">☁️ Cloud Sync</div>
@@ -4035,7 +4257,7 @@ async function clearAllData(){
 // EXPORT / IMPORT / PRINT
 // ═══════════════════════════════════════════════════
 // Sync secrets stay on the device: an export file can be emailed or uploaded anywhere
-const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge','curfew'];
+const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge','curfew','reflectSkip'];
 function exportPayload(){
   const s={...settings};for(const k of DEVICE_ONLY_SETTINGS)delete s[k];
   return{settings:s,sessions,skills:skillsData,deleted:tombstoneList(),exported:new Date().toISOString()};
@@ -4080,6 +4302,7 @@ function cleanImportedSession(s){
   }
   capStr(out,'supervisor',80);capStr(out,'supervisorLicense',40);capStr(out,'notes',2000);
   if(out.supervisorId!=null&&!(typeof out.supervisorId==='string'&&SESSION_ID_RE.test(out.supervisorId)))delete out.supervisorId;
+  if(out.reflect!=null){const r=cleanReflect(out.reflect);if(r)out.reflect=r;else delete out.reflect;}
   return out;
 }
 // Settings from a backup file: each key must have the type and range the app itself writes
@@ -4102,6 +4325,7 @@ function cleanImportedSettings(src){
   if(VIBE_THEMES.some(t=>t.id===src.vibeTheme))out.vibeTheme=src.vibeTheme;
   if(CAR_EMOJIS.includes(src.carEmoji))out.carEmoji=src.carEmoji;
   if('supervisors' in src)out.supervisors=cleanSupervisors(src.supervisors);
+  if('agreement' in src){const a=cleanAgreement(src.agreement);if(a)out.agreement=a;}
   return out;
 }
 // Skills from a backup file: known skill ids with a known status only
@@ -4132,10 +4356,11 @@ function applyImport(data,mode='merge'){
     const dropped=sessions.filter(s=>!seen.has(s.id)).map(s=>({id:s.id,at:now}));   // so sync does not bring them back
     added=valid.length;
     const newSettings={...settings};
-    let importedSups=null;
+    let importedSups=null,importedAgr=null;
     if(data.settings&&typeof data.settings==='object'){
       const clean=cleanImportedSettings(data.settings);
       importedSups=clean.supervisors;   // merged, not replaced: the same rule as sync, so no device loses a name
+      importedAgr=clean.agreement;   // the agreement too: the newer updatedAt wins
       const allowed=Object.keys(defaultSettings()).filter(k=>!DEVICE_ONLY_SETTINGS.includes(k)&&k!=='supervisors');
       for(const k of allowed)if(k in clean)newSettings[k]=clean[k];
     }
@@ -4147,10 +4372,10 @@ function applyImport(data,mode='merge'){
     catch{throw new Error('not enough storage space, nothing was changed');}
     sessions=valid;settings=newSettings;skillsData=newSkills;
     saveTombstones(tomb);
-    mergeSupervisors(importedSups);
+    mergeSupervisors(importedSups);mergeAgreement(importedAgr);
     saveSkillsData();saveSettings();applyTheme();
   } else {
-    if(data.settings&&typeof data.settings==='object')mergeSupervisors(data.settings.supervisors);
+    if(data.settings&&typeof data.settings==='object'){mergeSupervisors(data.settings.supervisors);mergeAgreement(data.settings.agreement);}
     const tomb=loadTombstones();
     if(Array.isArray(data.deleted))addTombstones(tomb,data.deleted);
     const existing=new Set(sessions.map(s=>s.id));
@@ -4916,6 +5141,11 @@ const ACTIONS={
   cancelSupervisorEdit:()=>{supEditingId=null;renderSupervisorCard();},
   saveSupervisorEdit:el=>saveSupervisorEdit(el.dataset.id), removeSupervisor:el=>removeSupervisor(el.dataset.id),
   selectQaSup:el=>selectQaSup(el), pickDriveSupervisor:el=>pickDriveSupervisor(el),
+  // reflection and agreement (B34)
+  pickReflectMood:el=>pickReflectMood(el), reflectInput:el=>reflectInput(el),
+  saveReflectCard:()=>saveReflectCard(), skipReflect:()=>skipReflect(),
+  toggleAgreementRule:el=>toggleAgreementRule(el), addAgreementRule:()=>addAgreementRule(),
+  removeAgreementRule:el=>removeAgreementRule(+el.dataset.arg), saveAgreementNames:()=>saveAgreementNames(), signAgreement:()=>signAgreement(),
   // home and dashboard
   toast:el=>toast(el.dataset.arg), toggleGoalCard:()=>toggleGoalCard(),
   startDrive:()=>startDrive(), openQuickModal:()=>openQuickModal(), openManualModal:()=>openManualModal(),
