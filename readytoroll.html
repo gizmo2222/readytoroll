@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-p35pmmvf+Qeis+9kQln5qK1Lpguoz1ESNJ7BXm3jn6s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xKKX7KMdqReiQuvN3nKr7BJjZapEjoIiCxM7gEW3Z5E=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -401,6 +401,11 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .reflect-moods{margin:10px 0 12px}
 .agr-rules{display:flex;flex-direction:column;gap:2px;margin:10px 0}
 .agr-rule{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.86rem;line-height:1.4;cursor:pointer}
+.coach-card{border-left:4px solid var(--green)}
+.coach-card .coach-text{font-size:.92rem;line-height:1.4;margin-bottom:10px}
+.coach-card .coach-btns{display:flex;gap:8px;flex-wrap:wrap}
+.coach-card .coach-btns button{flex:1;min-height:44px}
+.coach-tips-btn{min-height:44px;margin-top:8px;padding:8px 14px}
 .agr-rule input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--accent)}
 .agr-custom-row .sup-info{font-size:.86rem;line-height:1.4}
 .agr-status{font-size:.82rem;color:var(--muted);margin:4px 0 10px;overflow-wrap:anywhere}
@@ -1152,6 +1157,7 @@ function saveSessions(){
 
 function onSessionsChanged(opts){
   const saved=saveSessions();
+  pruneCoaching();   // a drive removed by sync or import takes its coaching counts with it
   if(saved)checkMilestones(opts);   // don't celebrate a drive that isn't on disk
   scheduleSyncPush();
   renderSessionViews();
@@ -2711,6 +2717,7 @@ function renderHome(){
       </div>
     </div>
     ${reflectCardHTML()}
+    ${coachNoteHTML()}
     ${homeNudgeHTML()}
     ${certCardHTML(reqs,totals)}
     ${paceHTML}
@@ -3405,6 +3412,88 @@ function backfillStart(min){
   toast(got<min?`Start moved back ${got} min: your last drive ended at ${fmtTime(new Date(prevEnd).toISOString())}`:got?`Start moved back ${got} min ✓`:'Start time reset to when you tapped');
 }
 
+// ═══════════════════════════════════════════════════
+// SMOOTHNESS COACHING (B35)
+// ═══════════════════════════════════════════════════
+// Opt-in and device-only: settings.coaching (DEVICE_ONLY_SETTINGS) turns it on. While a drive records, the GPS speed
+// between two good fixes 1-5 s apart counts a hard brake or hard start when it changes by over 7 mph a second (a brake
+// only from over 5 mph); one run of hard fixes is one event. The live counts sit on activeSession.coach (stopDrive
+// deletes them), then go to rtr_coaching {[sessionId]:{brakes,starts,at}}: never on the drive, synced, exported or
+// in parentSummary. An entry goes with its drive (delete, with undo; sync or import removing it) and on Clear all.
+const COACH_KEY='rtr_coaching',COACH_MPHPS=7,COACH_MAX_ACC_M=30,COACH_MIN_MPH=5,COACH_MIN_S=1,COACH_MAX_S=5;
+let coachNote=null,undoCoach={};   // coachNote: the id of the drive just saved, for the home line; undoCoach: entries held for Undo
+function loadCoaching(){
+  try{const o=JSON.parse(localStorage.getItem(COACH_KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{};}catch(e){return{};}
+}
+function saveCoaching(o){
+  try{if(Object.keys(o).length)localStorage.setItem(COACH_KEY,JSON.stringify(o));else localStorage.removeItem(COACH_KEY);}catch(e){}
+}
+function coachingFor(id){
+  const c=loadCoaching()[id];
+  return c&&typeof c==='object'&&Number.isInteger(c.brakes)&&c.brakes>=0&&Number.isInteger(c.starts)&&c.starts>=0?c:null;
+}
+function setCoaching(id,c){const o=loadCoaching();if(c)o[id]=c;else delete o[id];saveCoaching(o);}
+function takeCoaching(id){const c=coachingFor(id);if(c)setCoaching(id,null);return c;}
+function pruneCoaching(){
+  if(localStorage.getItem(COACH_KEY)==null)return;
+  const o=loadCoaching(),have=new Set(sessions.map(s=>s.id));let changed=false;
+  for(const k of Object.keys(o))if(!have.has(k)){delete o[k];changed=true;}
+  if(changed)saveCoaching(o);
+}
+function coachFix(s,pos){
+  if(!settings.coaching||!s)return;
+  const c=s.coach||(s.coach={brakes:0,starts:0});
+  const{speed,accuracy}=pos.coords;
+  const good=speed!=null&&Number.isFinite(speed)&&Number.isFinite(accuracy)&&accuracy<COACH_MAX_ACC_M;
+  const prev=s.coachPrev;
+  const t=Number.isFinite(pos.timestamp)?pos.timestamp:Date.now();
+  if(!good){s.coachPrev=null;s.coachRun=null;return;}   // a poor fix breaks the chain
+  const dt=prev?(t-prev.t)/1000:Infinity;
+  if(dt<COACH_MIN_S)return;   // under a second apart (or a repeat): keep the older fix to compare with
+  const mph=toMph(speed);
+  s.coachPrev={t,mph};
+  if(dt>COACH_MAX_S){s.coachRun=null;return;}
+  const rate=(mph-prev.mph)/dt;
+  const kind=rate<-COACH_MPHPS&&prev.mph>COACH_MIN_MPH?'brake':rate>COACH_MPHPS?'start':null;
+  if(kind&&kind!==s.coachRun){if(kind==='brake')c.brakes++;else c.starts++;}
+  s.coachRun=kind;
+}
+const coachPlural=(n,w)=>n+' '+w+(n===1?'':'s');
+function coachLine(c){
+  if(c.brakes&&c.starts)return`${coachPlural(c.brakes,'hard brake')} and ${coachPlural(c.starts,'hard start')} — try braking earlier and easing onto the gas`;
+  if(c.brakes)return`${coachPlural(c.brakes,'hard brake')} — try braking earlier`;
+  if(c.starts)return`${coachPlural(c.starts,'hard start')} — try easing onto the gas`;
+  return'Smooth drive — no hard brakes or hard starts';
+}
+function coachNoteHTML(){
+  const c=coachNote&&sessions.some(s=>s.id===coachNote)?coachingFor(coachNote):null;
+  if(!c)return'';
+  return`<div class="card coach-card" id="coach-note" role="status"><div class="coach-text">🧘 ${esc(coachLine(c))}</div>
+    <div class="coach-btns"><button class="btn-outline" data-click="openCoachTips">Braking tips</button><button class="btn-outline" data-click="dismissCoachNote">Got it</button></div></div>`;
+}
+function dismissCoachNote(){coachNote=null;const el=document.getElementById('coach-note');if(el)el.remove();}
+function openCoachTips(){
+  coachNote=null;
+  if(document.getElementById('modal').classList.contains('open'))closeModal();
+  openSkillTip='braking';
+  navigate('skills');
+  setTimeout(()=>{const b=document.querySelector('.skill-label[data-tip="braking"]');if(b){b.scrollIntoView({block:'center'});b.focus({preventScroll:true});}},50);
+}
+function coachDetailHTML(s){
+  const c=coachingFor(s.id);if(!c)return'';
+  return`<div class="detail-item" id="d-coach" style="grid-column:1/-1"><div class="di-label">Smoothness (this phone only)</div><div class="di-val">${esc(coachPlural(c.brakes,'hard brake'))} · ${esc(coachPlural(c.starts,'hard start'))}</div>
+    <button class="btn-outline coach-tips-btn" data-click="openCoachTips">Braking tips</button></div>`;
+}
+function coachCardInner(){
+  return`<div class="section-title" style="margin-top:0">🧘 Smoothness Coaching</div>
+    <label class="agr-rule" style="border-bottom:none"><input type="checkbox" id="s-coaching" data-change="setCoachingOn"${settings.coaching?' checked':''} aria-describedby="coach-hint"><span>Count hard brakes and hard starts on my drives</span></label>
+    <div id="coach-hint" style="font-size:.75rem;color:var(--muted);line-height:1.4">Uses GPS speed, so treat it as a rough guide. The counts stay on this phone: they are never synced, exported or shown in the parent view.</div>`;
+}
+function setCoachingOn(el){
+  settings.coaching=!!el.checked;saveSettings();
+  toast(settings.coaching?'Smoothness coaching on (this phone only)':'Smoothness coaching off');
+}
+
 // ── Crash safety: the live drive is checkpointed to rtr_active (device only: never synced, exported or shared) ──
 const CKPT_KEY='rtr_active',CKPT_EVERY_MS=15000,CKPT_EVERY_FIXES=5,CKPT_FRESH_MS=30*60000;
 let ckptAt=0,ckptFixes=0,ckptWarned=false;
@@ -3535,6 +3624,7 @@ function handleFirstFix(pos,watchId){
   const mph0=toMph(speed);
   s.route.push([lat,lng,altitude,mph0]);
   s.lastSpeed=speed;s.lastMovedAt=Date.now();
+  coachFix(s,pos);
   checkpointDrive(true);
   if(mph0!=null){s.maxSpeed=mph0;s.speedSamples=[mph0];}
   s.isNight=sunAltitude(Date.now(),lat,lng)<SUN_DOWN_DEG;   // live hint only; the saved split is worked out at stop
@@ -3568,6 +3658,7 @@ function onPosition(pos){
     const topEl=document.getElementById('drive-topspeed');
     if(topEl)topEl.textContent=activeSession.maxSpeed.toFixed(0);
   }
+  coachFix(activeSession,pos);   // before the 5 m filter: braking to a stop moves little
   const route=activeSession.route;
   let gap=false;
   if(route.length>0){
@@ -3659,7 +3750,8 @@ async function stopDrive({auto=false,endAt=null}={}){
     s.avgSpeed=s.speedSamples.reduce((a,b)=>a+b,0)/s.speedSamples.length;
   s.route=thinRoute(s.route);   // after the distance, which uses the raw fixes
   applyNightSplit(s);
-  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','backfillMin'])delete s[k];
+  const coach=s.coach;   // device-only counts (B35): to rtr_coaching, never on the saved drive
+  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','backfillMin','coach','coachPrev','coachRun'])delete s[k];
   // An accidental Start/Stop tap is not a drive: no history row, no streak, no milestone
   if(s.duration<1&&s.distance<0.05){
     toast('Drive too short to log');
@@ -3667,6 +3759,7 @@ async function stopDrive({auto=false,endAt=null}={}){
     return;
   }
   sessions.push(s);
+  if(coach){setCoaching(s.id,{brakes:coach.brakes|0,starts:coach.starts|0,at:s.endTime});coachNote=s.id;}
   if(onSessionsChanged())toast('Drive saved! 🎉');   // saves, checks milestones and queues the sync push
   navigate('home');
   // Progress ring heartbeat — celebrates the new drive being added
@@ -3803,6 +3896,7 @@ function showSessionDetail(id){
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
+      ${coachDetailHTML(s)}
       ${(s.weather&&s.weather.windSpeed!=null)?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Wind</div><div class="di-val">${esc(s.weather.windSpeed)} mph · ${WX_DESC[s.weather.code]||'—'}</div></div>`:''}
     </div>
     <div class="notes-label" id="detail-tags-label">Tags</div>
@@ -4057,6 +4151,8 @@ function deleteSession(id){
   if(!s)return;
   sessions=sessions.filter(x=>x.id!==id);
   saveDeletedId(id);
+  const c=takeCoaching(id);if(c)undoCoach[id]=c;   // held for Undo only
+  if(coachNote===id)coachNote=null;
   onSessionsChanged();closeModal();
   toastUndo('Session deleted',s);
 }
@@ -4139,6 +4235,7 @@ function renderSettingsView(){
     <div class="card" id="sup-card">${supervisorCardInner()}</div>
     <div class="card" id="agreement-card">${agreementCardInner()}</div>
     <div class="card" id="reminder-card">${reminderCardInner()}</div>
+    <div class="card" id="coach-card">${coachCardInner()}</div>
     <div class="card">
       <div class="section-title" style="margin-top:0">☁️ Cloud Sync</div>
       ${syncCodeHTML()}
@@ -4249,6 +4346,7 @@ async function clearAllData(){
   saveSessions();saveSettings();saveSkillsData();
   localStorage.removeItem('rtr_milestones');
   localStorage.removeItem('rtr_deleted');
+  localStorage.removeItem(COACH_KEY);coachNote=null;undoCoach={};
   clearDriveCheckpoint();
   applyTheme();updateSkillsBadge();onSessionsChanged();toast('All data cleared');renderSettings();
 }
@@ -4257,7 +4355,7 @@ async function clearAllData(){
 // EXPORT / IMPORT / PRINT
 // ═══════════════════════════════════════════════════
 // Sync secrets stay on the device: an export file can be emailed or uploaded anywhere
-const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge','curfew','reflectSkip'];
+const DEVICE_ONLY_SETTINGS=['syncCode','parentToken','parent','parentAt','syncDirty','syncedAt','lastExportAt','reminderDays','reminderTime','nudge','curfew','reflectSkip','coaching'];
 function exportPayload(){
   const s={...settings};for(const k of DEVICE_ONLY_SETTINGS)delete s[k];
   return{settings:s,sessions,skills:skillsData,deleted:tombstoneList(),exported:new Date().toISOString()};
@@ -5039,7 +5137,7 @@ function toastUndo(msg,session){
   clearTimeout(toastTimer);clearTimeout(undoTimer);
   const sr=document.getElementById('sr-announce');if(sr)sr.textContent=msg;
   undoTimer=setTimeout(()=>{
-    el.classList.remove('show');el.style.pointerEvents='none';undoStack=[];
+    el.classList.remove('show');el.style.pointerEvents='none';undoStack=[];undoCoach={};
     if(pendingToast){const p=pendingToast;pendingToast=null;toast(p[0],p[1]);}
   },5000);
 }
@@ -5051,7 +5149,9 @@ function undoDelete(){
     clearDeletedId(s.id);   // remove from the deleted set so sync won't filter it out again
     s.updatedAt=now;        // newer than any synced tombstone, so it wins the merge
     sessions.push(s);
+    if(undoCoach[s.id])setCoaching(s.id,undoCoach[s.id]);
   });
+  undoCoach={};
   sessions=newestFirst(sessions);
   const n=restored.length;
   undoStack=[];pendingToast=null;clearTimeout(undoTimer);
@@ -5151,6 +5251,7 @@ const ACTIONS={
   startDrive:()=>startDrive(), openQuickModal:()=>openQuickModal(), openManualModal:()=>openManualModal(),
   toggleReminderDay:el=>toggleReminderDay(+el.dataset.arg), setReminderTime:el=>setReminderTime(el.value), setCurfew:el=>setCurfew(el.value),
   downloadReminders:()=>downloadReminders(), dismissNudge:()=>dismissNudge(),
+  openCoachTips:()=>openCoachTips(), dismissCoachNote:()=>dismissCoachNote(), setCoachingOn:el=>setCoachingOn(el),
   shareCertificate:()=>shareCertificate(),
   // skills
   suggestSkill:()=>suggestSkill(), toggleTip:el=>toggleTip(el.dataset.arg),
