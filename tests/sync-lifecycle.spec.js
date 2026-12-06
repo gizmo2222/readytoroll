@@ -240,6 +240,30 @@ test('both sync status labels come from one map, with the same error wording', a
   await expect(page.locator('#sync-status-txt')).toHaveText('Sync error — check connection');
 });
 
+// B33 (B-14): off and offline fall back to the base muted dot, the others keep their colours
+test('the sync dot colour follows the status', async ({ page }) => {
+  await openApp(page, { settings: { syncCode: 'ABCDEFGH2345' } });
+  await page.evaluate(() => { navigate('settings'); renderSettings(); });
+  const c = await page.evaluate(() => {
+    const probe = document.createElement('div'); document.body.appendChild(probe);
+    const want = v => { probe.style.background = `var(${v})`; return getComputedStyle(probe).backgroundColor; };
+    const dot = () => getComputedStyle(document.getElementById('sync-status-dot')).backgroundColor;
+    const out = {};
+    for (const st of ['ok', 'err', 'big', 'off']) { syncStatus = st; updateSyncUI(); out[st] = dot(); }
+    syncStatus = 'ok'; settings.syncDirty = true; updateSyncUI(); out.offline = dot();
+    out.cls = document.getElementById('sync-status-dot').className;
+    out.want = { green: want('--green'), red: want('--red'), muted: want('--muted') };
+    return out;
+  });
+  expect(c.cls).toBe('sync-dot offline');
+  expect(c.ok).toBe(c.want.green);
+  expect(c.err).toBe(c.want.red);
+  expect(c.big).toBe(c.want.red);
+  expect(c.off).toBe(c.want.muted);
+  expect(c.offline).toBe(c.want.muted);
+  expect(c.want.muted).not.toBe(c.want.green);
+});
+
 // ── Clear all data with sync connected ──
 async function connectedWithParent(page) {
   const o = await openApp(page, { sessions: [sess({ id: 'cl1' })] });

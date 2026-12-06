@@ -354,3 +354,24 @@ test('desktop detail: four-column facts and the two charts side by side (B26)', 
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.detail-charts')).display)).toBe('block');
 });
+
+// B33 (D-10): the share card names its font stack once; every text run still uses it
+test('share card text uses the system font stack at the same sizes', async ({ page }) => {
+  await openApp(page, { sessions: [sess({ id: 's6', duration: 75, distance: 3, tags: ['highway'] })] });
+  await open(page, 's6');
+  await stubShare(page, 'ok');
+  await page.evaluate(() => {
+    window.__fonts = [];
+    const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', {
+      configurable: true, get: d.get, set(v) { window.__fonts.push(v); d.set.call(this, v); },
+    });
+  });
+  await page.evaluate(() => shareSession());
+  await page.waitForFunction(() => window.__shares.length === 1);
+  const fonts = await page.evaluate(() => window.__fonts);
+  const stack = ' -apple-system,BlinkMacSystemFont,sans-serif';
+  expect(fonts.length).toBeGreaterThanOrEqual(6);
+  for (const f of fonts) expect(f).toMatch(/^(bold )?\d+px -apple-system,BlinkMacSystemFont,sans-serif$/);
+  expect(fonts.slice(0, 3)).toEqual(['bold 20px' + stack, 'bold 16px' + stack, '13px' + stack]);
+});
