@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-E72aXGAo3oJp4OovvRxq9C57aoEiskCPnawkckivbB8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-O526o3Fr53o/RmU8l0KGWnFJMxPeUSAoYNu19oJIhsY=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -382,7 +382,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .sync-status-row{display:flex;align-items:center;gap:7px;font-size:.75rem;font-weight:600;color:var(--muted);margin-top:8px;justify-content:center}
 .sync-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--muted)}
 .sync-dot.ok{background:var(--green)}.sync-dot.busy{background:var(--amber);animation:pulse-badge 1.2s infinite}
-.sync-dot.err,.sync-dot.big{background:var(--red)}.sync-dot.offline{background:var(--muted)}.sync-dot.off{background:var(--muted)}
+.sync-dot.err,.sync-dot.big{background:var(--red)}
 /* ── 23. Quick Add modal ── */
 .qa-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .qa-chip{border:1.5px solid var(--border);background:var(--card);border-radius:99px;padding:9px 16px;font-size:.84rem;font-weight:600;cursor:pointer;color:var(--text);transition:all .15s}
@@ -938,13 +938,14 @@ const MILESTONES = [
   {id:'streak7',icon:'🔥',label:'7-Day Streak',hint:'Drive on 7 consecutive days',check:(t)=>t.streak>=7},
 ];
 
+// Old accentId values, kept only for the accentHue migration in loadSettings
 const ACCENT_COLORS = [
-  {id:'blue',label:'Blue',main:'#2563eb',dk:'#1d4ed8',lt:'rgba(37,99,235,.12)'},
-  {id:'purple',label:'Purple',main:'#7c3aed',dk:'#6d28d9',lt:'rgba(124,58,237,.12)'},
-  {id:'green',label:'Green',main:'#16a34a',dk:'#15803d',lt:'rgba(22,163,74,.12)'},
-  {id:'rose',label:'Rose',main:'#e11d48',dk:'#be123c',lt:'rgba(225,29,72,.12)'},
-  {id:'amber',label:'Amber',main:'#d97706',dk:'#b45309',lt:'rgba(217,119,6,.12)'},
-  {id:'teal',label:'Teal',main:'#0d9488',dk:'#0f766e',lt:'rgba(13,148,136,.12)'}
+  {id:'blue',main:'#2563eb'},
+  {id:'purple',main:'#7c3aed'},
+  {id:'green',main:'#16a34a'},
+  {id:'rose',main:'#e11d48'},
+  {id:'amber',main:'#d97706'},
+  {id:'teal',main:'#0d9488'}
 ];
 
 const VIBE_THEMES = [
@@ -3743,7 +3744,7 @@ async function shareSession(){
 
   const canvas=document.createElement('canvas');
   canvas.width=W;canvas.height=H;
-  const ctx=canvas.getContext('2d');
+  const ctx=canvas.getContext('2d'),F='-apple-system,BlinkMacSystemFont,sans-serif';
 
   // Background
   ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);
@@ -3752,16 +3753,16 @@ async function shareSession(){
   ctx.fillStyle=accentHex;ctx.fillRect(0,0,6,H);
 
   // App name
-  ctx.fillStyle=accentHex;ctx.font='bold 20px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.fillStyle=accentHex;ctx.font='bold 20px '+F;
   ctx.fillText('ReadyToRoll',PAD,36);
 
   // Driver name + car nickname
   const driverLine=(settings.driverName||'Driver')+(nick?' \u00b7 '+nick:'');
-  ctx.fillStyle='#f1f5f9';ctx.font='bold 16px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.fillStyle='#f1f5f9';ctx.font='bold 16px '+F;
   ctx.fillText(driverLine,PAD,60);
 
   // Date
-  ctx.fillStyle='#64748b';ctx.font='13px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.fillStyle='#64748b';ctx.font='13px '+F;
   ctx.fillText(fmtDate(s.startTime),PAD,78);
 
   // Divider
@@ -3772,9 +3773,9 @@ async function shareSession(){
   const colW=(W-PAD*2)/3;
   statCols.forEach((col,i)=>{
     const cx=PAD+i*colW+colW/2;
-    ctx.fillStyle='#f1f5f9';ctx.font='bold 30px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.fillStyle='#f1f5f9';ctx.font='bold 30px '+F;
     ctx.textAlign='center';ctx.fillText(col.val,cx,148);
-    ctx.fillStyle='#475569';ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.fillStyle='#475569';ctx.font='11px '+F;
     ctx.fillText(col.label.toUpperCase(),cx,168);
   });
   ctx.textAlign='left';
@@ -3783,7 +3784,7 @@ async function shareSession(){
   ctx.beginPath();ctx.moveTo(PAD,182);ctx.lineTo(W-PAD,182);ctx.stroke();
 
   // Secondary rows
-  ctx.font='13px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.font='13px '+F;
   secRows.forEach((row,i)=>{
     ctx.fillStyle='#94a3b8';
     ctx.fillText(row,PAD,206+i*22);
@@ -3794,12 +3795,12 @@ async function shareSession(){
     const by=206+secRows.length*22+8,bw=W-PAD*2,bh=10;
     fillRoundRect(ctx,PAD,by,bw,bh,5,'#1e293b');
     fillRoundRect(ctx,PAD,by,Math.max(bw*Math.min(pct,100)/100,bh),bh,5,accentHex);
-    ctx.fillStyle='#475569';ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.fillStyle='#475569';ctx.font='11px '+F;
     ctx.fillText(totals.totalHours.toFixed(1)+' of '+reqs.total+' hrs  ('+pct+'%)',PAD,by+26);
   }
 
   // Footer
-  ctx.fillStyle='#334155';ctx.font='11px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.fillStyle='#334155';ctx.font='11px '+F;
   ctx.fillText('Logged with ReadyToRoll',PAD,H-14);
 
   // Convert to blob then share or download

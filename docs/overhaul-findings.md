@@ -192,6 +192,19 @@ then one skeptic per finding: 120 findings, 79 safe (63 applied, the rest duplic
 | G-12 | Local `.claude/launch.json` runs `npx serve`; the `serve` npm script is unused | Git-ignored user config |
 | G-13 / G-14 / G-15 | `rtr-sync.php`: triple `parse_url`, duplicated legacy rate-limit lines, redundant `file_exists` | Server responses and CORS are a compatibility surface; port 0 differs |
 
+Re-judged 2026-12-06 (B33):
+- Fixed by later work: B-1/H-11 (one `syncLabels` map), B-8 and G-14 (legacy v1 gone), B-9 (mailto uses origin + path),
+  B-13 (aria-checked reset, test in entry.spec), E-11 (`nightSplit`), E-13 (change only, single-toast test in settings.spec),
+  F-6 (help says 7 categories, 12 characters, current button names), F-13 (`.field-inline` with its own `:focus`), F-14 (B21 `data-click`).
+- B-15: `parentToken` is only ever set to `''` (defaults, disconnect) and stripped from exports; its key stays in `rtr_settings`.
+  The two stale mutants that pinned the removed upgrade code (`sync-lifecycle-8`, `-12`) are deleted.
+- Applied: A-9 (`ACCENT_COLORS` keeps `id`/`main` only), B-14 (`.sync-dot.off`/`.offline` rules dropped; dot colour test),
+  D-10 (share card names its font stack once as `F`, like the certificate; font test).
+- Still left: A-5/C-7 (records for drives without `startTime`), A-12/H-10 (storage compatibility), A-15 (copy and layout differ),
+  C-8 (design call), C-9 (parent view still shows "/ 0 night hrs" where night is 0: copy), C-13, C-14 (`rtr_milestones` order),
+  D-11 (changes replay), E-8 (defence in depth), E-9/H-9 (tombstone merge), E-15/H-15 (close paths differ),
+  G-13/G-15 (server and CORS surface), E-4/G-1/G-2 (product call), G-12 (git-ignored user config).
+
 Refuted: A-14 (the reset is the behaviour), B-4 (tests read `upgradeLegacySync`'s return value), D-12
 (the two GPS blocks differ in what they show).
 
