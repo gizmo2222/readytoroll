@@ -59,7 +59,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B32 | Theme art: retro header colours, neon glow, thicker swatch ring, Dark swatch visible on midnight, car slider thumb | review 15/21/24/25/30 | M | 1 | done 2026-12-05: CSS only, after the midnight theme line ("Theme art (B32)"): retro header gradient #fef3c7→#fde68a with #9a3412 title (≥4.5:1), neon glow on the header title, ring (`drop-shadow`), big buttons and a stronger neon `--shadow`; every swatch gets a grey hairline (Dark now shows on midnight) and the active one a 5px ring set off by a 2px card gap; slider thumbs have a #0f172a ring and white halo. Phone shots of retro, neon and midnight audit clean. Tests: `tests/theme-art.spec.js` |
 | B33 | Re-judge the 38 risky phase 5 clean-ups after the v1 removal (several are now moot, for example B-8 and B-15 `parentToken`), apply the safe ones with tests | phase 5 risky | M | 1 | done 2026-12-06 (96d5393, merge b1c3d91): re-judged list under the risky table in docs/overhaul-findings.md. Applied A-9, B-14 (dot colour test), D-10 (share font test); confirmed fixed B-1/H-11, B-8, B-9, B-13, B-15, E-11, E-13, F-6, F-13, F-14, G-14; stale mutants sync-lifecycle-8/-12 removed; the rest left with reasons |
 | B34 | Post-drive reflection, a parent-teen agreement and lesson plans (encrypted blob only) | R15 | M | 1 | done 2026-12-06 (bf1ae92, merge d433d6a): see Done |
-| B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | done 2026-12-06 (24e5ec4, merge e34b401): see Done |
+| B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | done 2026-12-06 (e685508, merge 69e37cb): see Done |
 | B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | todo |
 | B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo |
 
@@ -183,7 +183,7 @@ C-9, the parent view shows "/ 0 night hrs" in states with no night requirement (
 beside `supervisors`, `#agreement-card`; any edit clears `signedAt`); `LESSONS` (8 steps, all 26 skills) in `#lessons-card`.
 `parentSummary` unchanged. Tests in `tests/reflect-agreement.spec.js`; 422 passed, 1 skipped.
 
-**B35 (2026-12-06, 24e5ec4/merge e34b401).** `settings.coaching` (device-only, `#coach-card`); `coachFix` in `onPosition`
+**B35 (2026-12-06, e685508/merge 69e37cb).** `settings.coaching` (device-only, `#coach-card`); `coachFix` in `onPosition`
 before the 5 m filter, one event per run of hard fixes; live counts on `activeSession.coach`, saved to device-only `rtr_coaching`
 by `stopDrive`; `#coach-note` on home, `#d-coach` in detail; Undo restores, `pruneCoaching` and Clear all remove. 433 passed, 1 skipped.
 
