@@ -45,7 +45,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (458 tests; under a minute; it starts its own server on port 4173).
+Run the suite (461 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -134,7 +134,7 @@ open the range you need.
 | Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `promiseHTML` (B40, "No login, no account, no ads" line: `#fr-promise`, `#home-promise` with Export, `#settings-promise`; onboarding step 1 has `#ob-promise`), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
 | Skills view | 2343–2419 | `renderSkills` 2345, `toggleTip` 2384, `setSkill` 2390, `suggestSkill` 2406 |
 | Smoothness coaching (B35) | `// SMOOTHNESS COACHING` banner, before Crash safety | `settings.coaching` (device-only), `COACH_KEY` `rtr_coaching`, `coachFix` (called from `handleFirstFix` and `onPosition` before the 5 m filter: good fixes, accuracy < 30 m, 1-5 s apart, over 7 mph/s, a brake only from over 5 mph, one event per run; live counts on `activeSession.coach`, deleted in `stopDrive`), `coachingFor`/`setCoaching`/`takeCoaching`/`pruneCoaching` (in `onSessionsChanged`), `undoCoach` (held for Undo), `coachNoteHTML` (`#coach-note` on home after the drive), `coachDetailHTML` (`#d-coach`), `openCoachTips` (Skills, braking tip open), `coachCardInner` (`#coach-card` in Settings) |
-| Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 (thins the route with `thinRoute`, next to `routeSegments`, after computing the distance) |
+| Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `requestWakeLock` (B42, before `launchDriveRuntime`: one request at a time, asked again by the visibility handler when a drive is live, let go if granted after stop), `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 (thins the route with `thinRoute`, next to `routeSegments`, after computing the distance) |
 | History | 2694–2785 | `renderHistory` 2696, `setupSwipeDelete` 2758, `setFilter` 2783 |
 | Session detail modal | 2786–3068 | `showSessionDetail` 2790, `buildElevationSVG`/`buildSpeedSVG` 2830–2845, `initDetailMap` 2868, `startReplay` 2884, `shareSession` 2905 (canvas card), `closeModal` 3041, `saveNotes` 3050, `deleteSession` 3057 |
 | Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161 (also `#prior-card`: `#s-prior-total`/`#s-prior-night`), accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
@@ -176,6 +176,7 @@ open the range you need.
 | `tests/coaching.spec.js` | | B35: off by default, hard brake/start counting (accuracy, gaps, one event per run), home line and detail with braking tips, Settings toggle, never on the wire/sealed blob/parent summary/exports, delete with undo, sync removal, Clear all, short drive |
 | `tests/approvals.spec.js` | | B37: `sha256Hex` against WebCrypto, parent approve one/all on a derived sealed blob, link's write key refused on the summary and sync blobs, allow-list unchanged, teen badges, edited since approval, re-approve, revoke carry-over and old blob deleted, Clear all, blob entries checked, import/export/merge |
 | `tests/promise.spec.js` | | B40: the no-login line on onboarding, first run, home (Export button, sync wording) and Settings |
+| `tests/wake-lock.spec.js` | | B42: lock at start, dropped on hide and asked again on return, none without a drive, a late grant after stop released |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
