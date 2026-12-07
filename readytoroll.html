@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0ZghsSUpNLET3bbTDsH8ZCdVaVKChYupYBE7NhyJSTI=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-W67BmQI7S0NTFZHtB9iHup0PCwtvE41WYMnFTv17ot4=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -3806,12 +3806,31 @@ async function startDrive(){
   await launchDriveRuntime();
 }
 
+// Screen wake lock for a live drive (B42). The browser releases it whenever the page hides, so the
+// visibilitychange handler asks again on return. One request at a time; a lock granted after the drive
+// stopped is let go at once.
+let wakeLockPending=null;
+function requestWakeLock(){
+  if(!navigator.wakeLock||!activeSession||document.hidden)return Promise.resolve();
+  if(wakeLock&&!wakeLock.released)return Promise.resolve();
+  if(wakeLockPending)return wakeLockPending;
+  wakeLockPending=(async()=>{
+    try{
+      const wl=await navigator.wakeLock.request('screen');
+      if(!activeSession){try{Promise.resolve(wl.release()).catch(()=>{});}catch(e){}return;}
+      wakeLock=wl;
+      if(typeof wl.addEventListener==='function')wl.addEventListener('release',()=>{if(wakeLock===wl)wakeLock=null;});
+    }catch(e){}
+    finally{wakeLockPending=null;}
+  })();
+  return wakeLockPending;
+}
 // Badge, wake lock, timers and GPS watch for activeSession; shared by a new drive and a resumed one
 async function launchDriveRuntime(){
   document.getElementById('live-badge').style.display='inline-block';
   document.querySelector('.drive-btn')?.classList.add('recording');
   // Wake lock
-  try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}
+  await requestWakeLock();
   navigate('drive');
   let _driveTick=0;
   driveTimerInterval=setInterval(()=>{
@@ -5700,6 +5719,7 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.hidden)checkpointDrive(true);
   else retrySyncIfDirty();
   if(!document.hidden && activeSession){
+    requestWakeLock();   // the browser dropped the screen lock when the page hid (B42)
     // Drive timer is timestamp-based so duration stays accurate; GPS will pause on most mobile browsers.
     // GPS was likely paused while hidden, so the last fix says nothing about whether the car
     // stopped: restart the idle clock and let fresh fixes decide
