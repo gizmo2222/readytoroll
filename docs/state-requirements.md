@@ -1,15 +1,15 @@
 # State supervised-driving requirements: audit
 
-The app's `STATE_REQS` table (in `readytoroll.html`) was checked against each state's official DMV/DOT page,
-statute or driver manual. Hours are written as total/night (and /inclement where a state requires it).
+The audit checked the `STATE_REQS` table of the app (in `readytoroll.html`) against the official DMV/DOT page,
+statute or driver manual of each state. Hours are written as total/night (and /inclement where a state requires it).
 
 - **Date checked:** 2026-11-05
 - **What was checked:** the total supervised hours, the night hours and the app's note, for a teen under 18
-  getting a first permit.
+  who gets a first permit.
 - **What was not checked:** the `handbookUrl` links, permit holding periods and driver-ed course hours.
   These appear in the notes column only where they change the hours.
 
-Requirements change. Re-check a state's source before relying on it, and update this file with the new date.
+Requirements change. Before you rely on the source of a state, check it again. Then update this file with the new date.
 
 ## Extra per-state rules (B6)
 
@@ -18,14 +18,14 @@ Fields in `STATE_REQS` beyond total/night, each with its source. **Date checked:
 | Code | Field | App value | Source | Notes |
 |---|---|---|---|---|
 | OH | `nightOffsetMin` | 30 | [BMV 5791](https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf) (rev. 9/25) | The log form defines night as half an hour after sunset to half an hour before sunrise. The app counts a minute as night only when the sun is down 30 min before and 30 min after it. |
-| MI | `checkpoints` | 30 h incl. 2 night before Segment 2; 50 h incl. 10 night before the road test | [SOS new drivers under 18](https://www.michigan.gov/sos/license-id/new-drivers-under-18) | Matches research ref 70. The michigan.gov pages refused automated fetches (403), so this was checked against the search-result text of that page and of michigan.gov/teendriver, not the page itself. |
+| MI | `checkpoints` | 30 h incl. 2 night before Segment 2; 50 h incl. 10 night before the road test | [SOS new drivers under 18](https://www.michigan.gov/sos/license-id/new-drivers-under-18) | Matches research ref 70. The michigan.gov pages refused automated fetches (403), so the check used the search-result text of that page and of michigan.gov/teendriver, not the page itself. |
 | TX | `categories` | 7 h in-car observation, 7 h behind-the-wheel instruction (parent-taught), apart from the 30 h / 10 night practice | [TDLR parent-taught driver ed](https://www.tdlr.texas.gov/driver/education/parent-taught/) | Matches research ref 46. The course also has 24 h of classroom instruction, which the app does not log. Drives tagged with a category count only toward that category. |
-| PA | `inclement` | 5 | Row PA below (PennDOT Driver's Manual ch. 1) | Already in the app before B6; source confirmed present. |
-| SD | `inclement` | 10 | Row SD below (SDCL 32-12-11) | Already in the app before B6; source confirmed present. |
+| PA | `inclement` | 5 | Row PA below (PennDOT Driver's Manual ch. 1) | The app had this value before B6. The source is present. |
+| SD | `inclement` | 10 | Row SD below (SDCL 32-12-11) | The app had this value before B6. The source is present. |
 
 ## State forms (B7)
 
-`FORMS` in `readytoroll.html` lays the printed log out like these official forms (Settings → Data → the state's button, `printLog('form')`). Each print says it is not the official form and gives its URL. Certification wording is paraphrased. Fields the adult fills in (licence, address, notary) print blank.
+`FORMS` in `readytoroll.html` lays out the printed log like these official forms (Settings → Data → the state's button, `printLog('form')`). Each print says that it is not the official form and gives its URL. The app paraphrases the certification wording. The fields that the adult fills in (licence, address, notary) print blank.
 
 | Code | Form | Source | What the print has |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Fields in `STATE_REQS` beyond total/night, each with its source. **Date checked:
 
 ## Mismatches
 
-These were fixed in `STATE_REQS` on 2026-11-05 unless marked otherwise.
+The fix to `STATE_REQS` was on 2026-11-05, unless the table says otherwise.
 
 | State | App had | Official | Fix |
 |---|---|---|---|
