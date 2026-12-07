@@ -1,0 +1,82 @@
+# voice-course-providers
+Model Sonnet 5.5, 2026-12-07. Pages opened: 24 (13 web pages, 2 PDFs/papers, 9 App Store review feeds pulled and counted). Searches run: 11. Reddit and forum threads did not open (see Not reached).
+
+Angle: logging hours inside course apps and insurer programmes: Zutobi parent system, Aceable/DriversEd.com (Texas PTDE), Virtual Drive of Texas, State Farm Steer Clear, Allstate Star Driver/Drivewise. Serves Q1 and Q4.
+
+## Findings
+F1. Steer Clear is the one product in this set whose users write at volume about the log itself, and the log is what fails. Of 571 App Store reviews (2018-09 to 2026-12, mean 2.7 stars, 307 are 1-2 stars), 62 name not recording/lost/crash/stuck, 38 the 30-minute-per-trip cap, 38 calibration or "phone moved so trip is void", 24 the manual start/stop burden. Pattern (S1, S2). [counts are regex hits, so approximate]
+F2. The 30-minute cap on a logged trip has been reported in every year from 2018 to 2026 (38 reviews, 27 of them 1-2 stars; latest 2026) and was never fixed. Families need 5 hours over 10+ trips, so the cap forces 10+ separate trips. Pattern (S1).
+F3. The largest theme in Steer Clear is not the log but the score: 179 of 571 reviews (122 of them 1-2 stars) call the hard-brake / sharp-turn / acceleration scoring inaccurate or over-sensitive ("52 sharp turns on a straight line", "50 on one trip with cruise control"). Parents who ride along say it punishes normal driving; it is blamed on phone-in-hand and phone-bump. Pattern (S1). Relevance: B35 coaching is opt-in and never scored, which avoids this; do not add a number grade.
+F4. Forced-use logging for a reward breeds distrust: 81 reviews mention discount/insurance/agent. Users call the app a tool to raise their rates ("made to make you pay more for insurance") or a gimmick; one family learned logging 50 hours elsewhere did not earn the discount. Pattern (S1, S3). A free app with no insurer has the opposite problem solved but also no proof the DMV or insurer accepts it.
+F5. Lost hours is the unforgivable failure. Steer Clear: parents describe daughter with 7 trips logged out of ~75 driven (2019), a 2023 parent whose daughter lost hours when the app stopped on a call or music. Aceable (2026-10): an update deleted already-logged night hours and removed the day/night choice, two hours before the family finished; support said lost hours cannot be recovered. Two independent 1-star reviews, same week. Some (S1, S4). Supports ReadyToRoll's local-first storage plus backup-health line (exists) and argues for visible per-drive day/night in every entry.
+F6. Aceable's Texas log is a built-in parent-portal driving log you can print (vendor page, S6); the only counted voice is thin: 4 of 780 App Store reviews name the log itself (2 negative), 13 mention parent-taught/PTDE (7 negative, mostly sign-in, price, shipping of the PTDE guide, not the log). Specific log complaints: no day/night split after an update; list order flipped; scrolling freezes (2024-12); entry length limited to 15/30/45/60 minutes and no start time (Trustpilot, 2026-02); "hours log did not show me when I completed night driving hours" (2026-03); "refused to give me an activity log" (2026-10). Some (S4, S5). Small sample; the log is not why people review a course app.
+F7. Zutobi: of 963 App Store reviews (239,577 ratings, 4.7 avg), 1 mentions a driving log and 0 mention supervisors or hours; the dominant theme is the paywall ($4.99/week; roughly 40 reviews from teens who cannot pay). The parent driving system (35 video lessons, a practice log with date, start time, duration, conditions, skills, supervising parent, vehicle, notes, and a coverage view that flags missing night/rain/highway) is described only on Zutobi's own pages: no independent user voice exists. No price shown on those pages. Single (S7, S8, S1b).
+F8. Two things Zutobi's log promises that ReadyToRoll partly has: per-drive skills practised and "missing conditions" flags (night, rain, highway). ReadyToRoll has 26-skill checklist, weather per drive, night split, tags; it does not show a "conditions you have not yet practised" summary. Single vendor claim (S8); the research behind it is CHOP (F10).
+F9. Digital log vs paper, evidence: IIHS/Johns Hopkins randomized pilot (about 150 teen-parent pairs app vs 130 paper, Maryland, 6 months, 2022): no significant difference in reported trips/hours/variety; >90% of both would recommend the app; teens reported about one more trip per week than the app recorded; requiring start/stop presses may improve accuracy. Single study (S9). Supports on-device "tap to start" over honour-system entry; the cheat-gap is real.
+F10. What makes supervised practice work: in a CHOP randomised trial (TeenDrivingPlan, State Farm funded) both quantity and diversity of practice predicted better road-test performance, but only diversity explained the programme's effect, and quantity did not rise. Virginia Tech naturalistic study (90 teens): only 45.6% hit the 45-hour rule, only 16.7% finished the 15 night hours (mean 46.6 h total), parents' in-the-moment instruction fell from 49.9% to 31.2% of segments over the practice period, and feedback was mostly reactive after hard braking. Pattern (S10, S11, S12). Implies the app's job is variety and parent prompts, not only a clock.
+F11. Parents' own wishes (Q4) are thin in this angle. The VT/State Farm parent survey (N=649, 2023-11) is about licensed teens driving alone, not learners: 48.5% use a monitoring app (Life360 most), alerts wanted: crash 60.5%, speeding 47.4%, safe arrival 40%; main non-use reason "I trust my teen" 44%. Not a supervised-practice study; do not read it as learner demand. Single (S13). A national logbook survey (preferred electronic over paper by an "overwhelming majority") was found but could not be opened.
+F12. Texas PTDE: parents must complete the state DES150N log (30 BTW hours, 10 at night) and certify it; the 14 in-car instruction hours are typically not logged (TDLR, S14). A TexAgs thread (not opened, snippet only) claims many parents made their log up. Nothing found says a provider app log replaces DES150N, so ReadyToRoll's TX print is the safe route. Some (S14, S6, S15).
+F13. Insurer products are not logs for the DMV. Steer Clear requires 5 hours over 10 trips plus 5 modules, logged in-app, then a certificate to the agent; mentors can track and comment (S3). Allstate Star Driver (2014 launch, Drivewise-based) is a parent-teen agreement with alerts, points, badges: no practice log in the release (S16). Parents of the Steer Clear mentor login complain they cannot see what the teen still needs (2018) and that the mentor cannot review requirements. Some (S1, S3, S16). ReadyToRoll's parent link with totals and approvals covers this.
+F14. Add-on billing hurts trust in course apps: Aceable and a sibling driver-ed app have 3 App Store reviews (2025) about an auto-billed $5/month Allstate Roadside add-on that is hard to cancel on mobile. Some (S4, S17). Reinforces "free, no account, no card" as a trust point.
+
+## Candidates
+- Conditions gap card: "not yet practised: night, rain, highway, merging" from tags, weather and night split, on home and in parent link as booleans only. Partly exists (night, weather, tags, skills; no gap summary). F8, F10.
+- Per-entry day/night always visible and editable; a changelog-style migration test so an update never drops night hours. Exists; add a test. F5.
+- Keep the opt-in coaching unscored and never gated on a phone-in-mount requirement. Exists. F3.
+- Do not add a score, grade or leaderboard of "driving events". F3, F4.
+- Show a prompt for parent teaching, e.g. one practice goal per drive from the 8-step lesson plan. Partly exists (lesson plan, reflection). F10.
+- Texas: confirm the print matches DES150N fields and mention the 14 hours are separate. Exists for TX; check against S14. F12.
+- Tell the user honestly that GPS needs the screen on and a long-trip cap does not exist; no 30-minute limit, entries any length. Exists. F2.
+- "Hours log time-of-day": allow start time and any minutes in manual and quick add. Exists (Aceable parents ask for exactly this). F6.
+- Do not build insurer certificate flows; do not copy Zutobi's paywall. F4, F7.
+- Possible: a read-only exportable "teen vs app" audit (which drives were GPS-recorded vs typed) for parents. New; weak evidence (one study). F9.
+
+## Detail
+Counts (App Store RSS, most recent plus most helpful, pages 1-10, de-duplicated; regexes on title and body, so approximate).
+- Steer Clear (id 1434324487): 571 reviews, 2018-09-24 to 2026-12-04, stars 1:221, 2:86, 3:64, 4:44, 5:156. Reviews per year 2019 92, 2020 72, 2021 60, 2022 46, 2023 50, 2024 69, 2025 87, 2026 77. Themes (all, of which 1-2 stars): score inaccurate/sensitive/events 179 (122); discount/insurance 81 (55); not recorded/lost/crash 62 (42); 30 min cap 38 (27); calibrate/phone moved 38 (28); distracted/unsafe 30 (27); manual start/stop 24 (15); "5 hours too little/useless" 15 (10); cannot add past hours 8 (6). 30-minute cap by year: 2018 3, 2019 7, 2020 5, 2021 2, 2022 7, 2023 3, 2024 5, 2025 3, 2026 1.
+- Examples (short, with dates): "The logs have a time limit for no reason" (2020-12). "Fails to record MOST trips" (2019-07, 7 trips logged of about 75). "How am I supposed to remember to log my hours?" (2026-06). "Asking screen to log into an app while driving" (2021-06). "can't log my past hours" (2019-07, 4 stars, 25 hours before the app): the same gap ReadyToRoll's "starting hours" fills.
+- Parent voice in Steer Clear: 35 reviews mention a son/daughter/teen/mentor, 21 negative. Typical: parent rides along, drive was clean, score 50.
+- Aceable Drivers Ed (id 766014676): 780 reviews 2017-09 to 2026-11, 190 are 1-2 stars; 106,800 ratings, 4.89 avg. Log-specific: 4. Parent-taught/PTDE named: 13 (7 negative). 2017 review praises the app for Texas parent-taught ("Texas makes everything about as clear as mud"). Cross-check Trustpilot (ca.trustpilot, 5 log-related reviews, 2022-2026): night hours not shown (4 stars, 2026-03), 15/30/45/60 minute entry only and parent wants to set start time (3 stars, 2026-02), activity log refused and only 1 of 3 hours credited (1 star, 2026-10).
+- Zutobi (id 1394069110): 963 reviews, 2019 to 2026-11, 239,577 ratings, 4.73 avg. Paywall is the main complaint, "$4.99 a week" (2020-2023), teens aged 13-16 say they cannot pay. Parent/log/supervisor: effectively none.
+- Zutobi parent system pages (vendor): 35 lessons, five phases, certified instructor on video, practice log fields as in F7, "auto-calculates hours, flags missing skill categories" (tools page). The practice-log page does not say whether it is GPS or manual, nor export, print or sign-off. No price on the page.
+- Other App Store apps found while searching: ParentTaught.com (id 1629568977, 261 ratings, 4.8), DriverEdToGo (48 reviews fetched), "Teen & Adult Drivers Ed Online" (id 6738843099, 26 fetched, one 2025 review warning of a $5/month Allstate roadside add-on). Too few reviews to count.
+- Virtual Drive of Texas: Trustpilot 11 reviews, 82% 5 star, none mention the log; its own post (2026-03-06) tells parents to log date, length, day/night, type (neighborhood, traffic, parking, highway), supervising adult, "as it happens". Its pages conflict on hours (44 vs 30); TDLR says 14 + 30.
+- Steer Clear programme page (S3): 5 hours over at least 10 trips, 5 modules, certificate to agent; under 25 and clean record; mentors may track.
+- Allstate: Star Driver (2014) = agreement + alerts + points; Allstate Mobile (1.3M ratings) is the Drivewise app. No teen practice log found. Not reviewed in depth.
+- IIHS/JHU (2022-10-13): app arm about 150 pairs, paper about 130, Maryland, 6 months; start/stop presses; no significant difference; >90% recommend.
+- CHOP TeenDrivingPlan: quantity and diversity both related to performance; diversity mediated the programme; also reduced chance of failing an on-road assessment; no change in quantity. State Farm funded.
+- VT naturalistic study (PMC5610634, 2017; Accident Analysis and Prevention): 90 teens, 131 parents, Virginia, 2011-2014; numbers in F10.
+- VT/State Farm parent survey: N=649 usable of 880, fielded 2023-11-02 to 2023-11-23, parents of licensed 15-19s driving alone.
+- Disagreement: sources conflict on whether a logging app helps accuracy. IIHS says app and paper reported the same totals but teens over-reported by about 1 trip/week; Steer Clear users show the opposite failure (app under-records). I believe both: self-report inflates, sensor logs lose time. Design for both (GPS plus editable, flagged entries).
+- Disagreement: Virtual Drive page vs TDLR on hours. Believe TDLR.
+
+## Not reached
+- Reddit (r/driving, r/teenagers, r/newdrivers, r/Parenting), blocked from web search tooling; wanted counted parent threads on logging hours, what families made themselves.
+- https://texags.com/forums/35/topics/2592019 : 403. Only the search snippet was seen (the "90% made stuff up" remark): treat as unverified.
+- Google Play listings for Steer Clear (404 on guessed id), Aceable, Zutobi: wanted the Android review set.
+- National electronic-logbook survey (katalog.lib.cas.cz record): Access Denied; wanted the feature ranking.
+- PubMed 24925492 (cookie wall): abstract only taken from search summary and a second page (PMC5610634 is a different VT study).
+- Bankrate and ValuePenguin Steer Clear reviews: Bankrate returned its home page; ValuePenguin gave only the 5h/10-trip rule and a share-your-location con.
+- Trustpilot Aceable full review set (45k): only the filtered pages were readable.
+- Allstate Mobile and Drivewise App Store reviews (1.3M ratings): not pulled.
+- Zutobi Parent System independent reviews: none found.
+
+## Sources
+S1 https://itunes.apple.com/us/rss/customerreviews/page=N/id=1434324487/sortby=mostrecent|mosthelpful/json - Steer Clear App Store reviews, 571 unique - 2018-2026 - 2026-12-07
+S1b https://itunes.apple.com/us/rss/customerreviews/.../id=1394069110/... - Zutobi App Store reviews, 963 unique - 2019-2026 - 2026-12-07
+S2 https://itunes.apple.com/search?term=zutobi,aceable,driversed.com - app ids and rating counts - 2026-12-07 - 2026-12-07
+S3 https://www.statefarm.com/insurance/auto/discounts/steer-clear - Steer Clear rules - current - 2026-12-07
+S4 https://itunes.apple.com/us/rss/customerreviews/.../id=766014676/... - Aceable Drivers Ed App Store reviews, 780 unique - 2017-2026 - 2026-12-07
+S5 https://ca.trustpilot.com/review/www.aceable.com (search=log, stars=1) - Aceable Trustpilot filtered - 2022-2026 - 2026-12-07
+S6 https://aceable.com/drivers-ed/texas-parent-taught/parents - Aceable PTDE parent portal and printable driving log - undated - 2026-12-07
+S7 https://zutobi.com/us/parents/our-approach - Zutobi Parent Driving System - undated - 2026-12-07
+S8 https://zutobi.com/us/parents/practice-log - Zutobi practice log guide (also zutobi.com/us/parents/tools via search summary only) - undated - 2026-12-07
+S9 https://www.iihs.org/news/detail/smartphone-app-shows-promise-for-logging-teens-practice-drives - IIHS app vs paper logbook - 2022-10-13 - 2026-12-07
+S10 https://pubmed.ncbi.nlm.nih.gov/24925492/ - TeenDrivingPlan, quantity vs diversity (read via search summary; page walled) - 2014 - 2026-12-07
+S11 https://pmc.ncbi.nlm.nih.gov/articles/PMC5610634 - VT naturalistic study of supervised practice, Accident Analysis and Prevention - 2017 - 2026-12-07
+S12 https://www.research.chop.edu/cornerstone-blog/new-teen-drivers-benefit-from-practice-quantity-variety - CHOP summary (search result only) - undated - 2026-12-07
+S13 https://vtechworks.lib.vt.edu/server/api/core/bitstreams/43bccb5e-4822-4fbf-b54d-b8f4a777a559/content - parents' use of teen driving apps, VT/State Farm (PDF read) - 2024 - 2026-12-07
+S14 https://www.tdlr.texas.gov/driver/education/parent-taught/behind-the-wheel.htm - TDLR parent-taught BTW rules and DES150N - undated - 2026-12-07
+S15 https://virtualdriveoftexas.com/license-news/how-do-we-log-behind-the-wheel-driving-time ; https://virtualdriveoftexas.com/parent-taught/ ; https://es.trustpilot.com/review/virtualdriveoftexas.com - Virtual Drive of Texas - 2026-03-06 - 2026-12-07
+S16 https://prnewswire.com/news-releases/allstate-launches-star-driver-to-help-protect-young-drivers-267152011.html - Allstate Star Driver - 2014-06-05 - 2026-12-07
+S17 App Store reviews of ids 766014676 and 6738843099 (Allstate Roadside add-on) - 2025 - 2026-12-07

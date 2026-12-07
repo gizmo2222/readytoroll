@@ -1,0 +1,86 @@
+# Round 2: referral channels (Q5 follow-up)
+Model Sonnet 5.5, 2026-12-07. Pages opened: about 32 (Google and NSW docs, state and school logs, GoTime's site and sitemap, Safe Roads Alliance, Wisconsin DOT) plus 3 App Store review feeds (iTunes RSS: RoadReady 899 reviews, Student Driving Logger 191, GoTime 12) and one iTunes lookup. Searches run: 14. About 52 tool calls. No Reddit, TikTok or YouTube (not readable). Competitor facts about GoTime are its own claims unless marked.
+
+## Findings
+F1 (some) The one new entrant that grew without a state partner did it with a website, not a store feature. GoTime (Weekly LLC, two founders, iOS 2026-02-23, 390 ratings at 4.81, Android too) runs gotimelog.com with 51 per-state "driving log form" pages (each quotes the state's own wording, links the official form, carries a "checked on" date), state hours, road-test skills by state, "RoadReady alternative", "spreadsheet alternatives" and a "best apps" page that ranks itself first; all dated 2026-09 to 2026-11 in the sitemap. Its traffic is not visible, so the link to its ratings is inferred. S1, S2, S3, S4, S5.
+F2 (some) GoTime reached RoadReady's unhappy users directly: it imports RoadReady, other-app and paper logs, and 5 of its 12 readable reviews say they switched from RoadReady (one "imported my last downloaded log"). So RoadReady's export is parseable by a competitor, and "bring your hours with you" is the hook. Format still not public. S1, S2, S5.
+F3 (some) RoadReady is bleeding families right now. Of 899 reviews read (2017-10 to 2026-12-04), 708 are 1-2 stars; 649 are since 2026-07-01 and 547 of those are 1-2 stars. Keyword counts in those 547 (overlapping, loose): lost data or account 256, login or logout 208, braking/acceleration flags 64, ads 47. Reviewers date it to the v3.4 overhaul. One says it "came state recommended", so a state endorsement brought them and did not keep them. S6, S7.
+F4 (some) A state or DMV recommendation is how many families land on a log app, and it can sour: a 2024 Student Driving Logger reviewer says the app their DMV recommended was about 2 stars; the RoadReady reviewer above says the same of theirs. S6, S8.
+F5 (single) The only school endorsement found for a third-party app: a reviewer who says they work at a driving school (2026-06-22) writes that they "recommend this app to every student" (Student Driving Logger). Anonymous, one review of 191. No driving school, PTA or driver-ed page recommending any app or printable log was found in 14 searches. S8.
+F6 (pattern) In driver-ed programmes the log is a paper document the teacher collects, and the teacher's check is at a checkpoint. Delaware: parent signs and returns it to the driver-ed teacher, then it goes to the state by email or mail; the log has date, time of day, hours, location. Michigan: shown to the Segment 2 instructor at 30 hours with 2 at night, again to the examiner at 50. Oregon (Linn-Benton CC): brought to every behind-the-wheel lesson, instructor initials each line, "part of your grade", 300 minutes, skill and chapter columns. Idaho parent-taught training: log and course certificate must reach the county licensing office before practice starts, each line has an adult signature and licence number, only DMV-pre-approved parents' hours count. Maine and Virginia by search snippet only. S9, S10, S11, S12, S13.
+F7 (single, absence) What teachers say they need from a parent log was not found: no teacher blog, forum or survey opened. The need is inferred from the forms (signature or initials per line, skill tags, running total, hand-in on paper). Nothing found asks for a read-only teacher view. S9-S13.
+F8 (pattern) No US DMV page lists more than one log app. Pages that name an app name RoadReady alone: Wisconsin ("Use the RoadReady mobile app"), Rhode Island, Michigan, Massachusetts, North Carolina (the last three via search summaries). Michigan's own log says other formats "will be accepted" and an app's printout "or shown on the mobile device" is fine. Colorado's DR 2324 is the only sheet unless the log comes from a state-approved school, programme or testing organisation (search summary of the form text). S9, S14, S15, S16, S17.
+F9 (some) The government-list model can shrink to one app. NSW ran a 2017 Innovation Challenge with Westpac (top 12 pitched, 3 endorsed after incubation; criteria named: safety, customer experience, "work with government systems"), then in 2024 went to a single official app (Roundtrip); Licence Ready and L2P stopped being accepted 2024-06-29 and 2024-02-29, and users had to bring their licence to Service NSW to move hours onto paper. Fits makers.md F8 (a B2G offer wins). S18, S19.
+F10 (some) The state channel for RoadReady's maker is a free guide plus app. Safe Roads Alliance (501c3) partners with licensing agencies in 25 states plus DC "at no cost to the state, parents, or teens"; printed guide handed with the permit (Wisconsin, Wyoming); Wisconsin says the guide works with its driver-ed programmes and has a page for instructors. A for-profit or solo PWA cannot match free-to-state plus counter handout. S14, S20.
+F11 (some) Google's docs confirm the route but not the whole policy. A Trusted Web Activity opens your PWA from an Android app; app and site "from the same developer" (Digital Asset Links); web content "must be accessible and useful in the browser first"; same install criteria as add-to-home-screen (Chrome page dated 2020-12). Play's Spam policy bars an app whose main purpose is a webview "without permission from the website owner", which you hold for your own site; the separate functionality policy text was not opened. A personal Play account created after 2023-11-13 needs a closed test with at least 12 testers opted in continuously for 14 days before production. S21, S22, S23, S24.
+F12 (some) DMV-acceptance worry is concrete in the leader's reviews. Student Driving Logger, 4 of 191 reviews: Nevada DMV did not accept it so the user "had to transcribe hours onto a paper" (2026-09-04); output lacked driving conditions so they retyped for the DMV (2025-06-17); printout stopped at July (2023-09-22); could not print a summary (2022-07-26). Ads appear in 47 of 191 reviews. S8.
+F13 (single) GoTime sorts all 51 jurisdictions into State log 14, Signed form 14, Any log 13, Signed in person 10 (its own reading, checked 2026-10-18). It lists WI and MI as "Any log" though HS-303 is a state form (market-discovery F4 reads WI as parent-certified on that form). Use as a template, not as truth. S3, S9.
+F14 (single) GoTime's founders answer reviews and ship what is asked ("heard back directly from the founder"); its 2.0 post (2026-10) says it read "a lot of those emails". Reachability is part of how a small app wins against RoadReady's reported silence from support (several RoadReady reviews say emails go unanswered). S2, S5, S6.
+
+## Candidates
+C1 Public, no-install page per state: the state's own wording, the official form link, a "checked on" date, and a button that prints the state form or generic log prefilled. GoTime does this for 51 states, so it is proven as a build, not as traffic. Start with the 14 "State log" states plus the 6 forms we already print. F1, F13. Partly (prints exist, pages do not).
+C2 One page for families leaving RoadReady: how to download your hours before you lose them, and import into ReadyToRoll. Needs a real RoadReady export file to map columns; ask a family or Nick's own account. Import for JSON/CSV exists, RoadReady format does not. F2, F3. Partly.
+C3 One-page note and sample printout for a driver-ed teacher: per-session rows with supervisor initials or signature column, running total, lesson or skill column, the 30-hour/2-night checkpoint (Michigan), parent signature. Send to Michigan Segment 2 providers, Delaware and Oregon programmes first. F6, F7. Partly (supervisor licence numbers, MI checkpoints and signature blocks exist; initials column and skill column per line unchecked).
+C4 Do not apply for DMV endorsement or a government list: none exists in the US and NSW shows a list can collapse to one. Make acceptance independent by printing the state form. F8, F9, F4. New (a decision).
+C5 Do not build a Play listing yet. If the form pages show search traffic, test it: a personal account needs 12 testers for 14 days, plan about three weeks; the webview clause is not a barrier for your own site, but the functionality policy needs reading first. F11. Same as market-discovery C6, now with the tester rule.
+C6 Keep drive scoring and hard-brake flags opt-in and on device; 64 of 547 recent RoadReady negatives are about them. F3. Exists.
+C7 Keep offline, no account, no ads as the pitch; RoadReady's loss is accounts, logins and updates, and Student Driving Logger's is ads. F3, F12. Exists.
+C8 Answer feedback by name, publicly (support address, changelog). Cheap. F14. Partly.
+C9 Test channel to run first: C1 and C2 together, judged by Search Console impressions and clicks after 6 weeks on 5 states. See the last line of Detail.
+
+## Detail
+### (a) Schools, teachers, PTA
+Searches: 5 phrased at "driving school recommends", "driver ed teacher", "PTA newsletter", "we recommend RoadReady", TikTok. Results were state PDFs and store listings. Nothing from a school site that names an app.
+- Delaware parent 50-hour booklet (2025-09, docx, read via unzip): checklist of 30-plus behaviours to carry in the car; "return it to the driver education teacher listed above prior to any unsupervised driving"; the log then goes to the state DOE by email or mail; columns date, time of day, hours, location; totals of day and night hours. No app named inside the booklet.
+- Michigan log (rev 08/2019, opened): lesson numbers 1-13 with recommended hours (freeway 10, city 10, multi-lane 10); columns date, lesson, day hours, night hours, weather, supervisor initials, notes; night = 30 minutes after sunset to 30 before sunrise.
+- Linn-Benton Community College driver ed (Oregon, updated 2022-12-10, pdftotext): supervisor 21 or over with 3 years' licence; log must reach 300 minutes; columns date, chapter, skill, minutes, running total, instructor initials, adult initials.
+- Idaho ITD/SDE drive log template (2026-03, opened): 12 hours of parent-taught behind-the-wheel and observation; skills by content area; adult signature and DL number per row.
+- Wisconsin DOT PSDP page: guide "works in conjunction with Wisconsin's driver education programs"; links "Information for driving instructors".
+### (b) Needs, inferred
+Per-line initials or signature, skill tags, running total, checkpoint hours, hand-in on paper by a date. A read-only parent or teacher link appears nowhere in the forms.
+### (c) Lists of apps
+- US: Wisconsin, Rhode Island name RoadReady only; Michigan names app plus paper as "preferred", others accepted. A state that lists several apps was not found.
+- NSW (nsw.gov.au log book app page and Transport Open Data): single-app model since 2024; Roundtrip features include a digital submit to the agency, 3-for-1 instructor bonus hours, no app needed for supervisors.
+### (d) How GoTime and Student Driving Logger got users
+- GoTime: listing seller Weekly LLC, released 2026-02-23, v2.3.4 on 2026-12-02, 390 ratings, 4.81; free log with no ad networks; Pro $3.99 a month (2 weeks free) or $19.99 a year; Pro adds state form fill, skills grading, route map, themes. Site pages above. Review tally of 12 (all that the feed returns): 5 mention RoadReady switch or import; 3 mention founder or support; 2 "tried other apps first".
+- Student Driving Logger: developer named on the listing; no maker story found. 191 reviews read: 43 one-star, 16 two, 26 three, 29 four, 77 five. In the 59 one-two star reviews: bug or lost-data words 19, ads 16, tracking or screen-lock 10, export or print 9, paywall 7, instructor or school or DMV words 2 (keyword counts, overlapping).
+- Not found: any App Store feature, press piece, TikTok or school mention for either.
+### RoadReady review tally method
+iTunes RSS, sortby mostrecent and mosthelpful, 10 pages each, deduplicated by review id: 899 unique. Stars: 579 one, 129 two, 90 three, 45 four, 56 five. Keyword buckets are regex counts on title plus text, so "lost data" includes the word "data". Quotes under 15 words only.
+### Channel to test, and why
+Order by evidence: (1) per-state form pages plus a RoadReady-leaver page, because a competitor built exactly this, RoadReady's reviews show the demand in 2026-10 to 2026-12, and it needs no partner; (2) driver-ed teacher handout, because the forms show where the log is checked, but no teacher said anything; (3) Play listing, only after (1) shows traffic; (4) DMV endorsement, no.
+
+## Not reached
+- dmv.virginia.gov and doe.virginia.gov 45-hour log and the Virginia DOE certification (403): wanted the exact return path and whether electronic logs count. Virginia text above is a search snippet.
+- mass.gov RMV press release 2026 (403), Maryland MVA release (404), Maine SOS 2013 release (403), NC DOT supervised-driving PDF (404 or 403): wanted state wording on app use.
+- highways.dot.gov noteworthy practice and businesswire 10-year release (403): wanted Safe Roads Alliance's onboarding and user numbers. Figures above are from its own site and a search summary.
+- Colorado DR 2324 PDF (403 to curl): the "only log sheet acceptable" wording is from a search summary.
+- Support.google.com functionality policy page text and the Chrome Web In Play page: not opened; Play policy limits beyond the webview clause are open.
+- Reddit, TikTok, YouTube: wanted how families say they found an app. Google Play pages for competitors give no install counts to the fetch tool.
+- Any driving-school or driver-ed teacher site stating a preference; any teacher forum. None surfaced.
+
+## Sources
+S1 https://apps.apple.com/us/app/id6759268978 and https://itunes.apple.com/lookup?id=6759268978&country=us - GoTime listing, seller, dates, prices, import line - 2026-12-02 - opened 2026-12-07
+S2 https://gotimelog.com/ and /About/ and /blog/gotime-2-0/ - GoTime site, founders, 2.0 post - 2026-10-03 - opened 2026-12-07
+S3 https://gotimelog.com/driving-log-forms-by-state/colorado/ (state taxonomy of 51 on every state page) and https://gotimelog.com/sitemap.xml - 2026-10-18 - opened 2026-12-07
+S4 https://gotimelog.com/road-ready-alternative/ , /best-driving-log-apps-teen-permits/ , /alternatives-to-spreadsheet-driving-logs/ - GoTime comparison pages - 2026-09-01 - opened 2026-12-07
+S5 https://itunes.apple.com/us/rss/customerreviews/page=1/id=6759268978/sortby=mostrecent/json (and mosthelpful) - 12 reviews - opened 2026-12-07
+S6 https://itunes.apple.com/us/rss/customerreviews/page=1/id=699534935/sortby=mostrecent/json (pages 1-10, both sorts) - RoadReady 899 reviews - opened 2026-12-07
+S7 https://apps.apple.com/us/app/roadready/id699534935 - listing context (see market-discovery S1) - not re-read
+S8 https://itunes.apple.com/us/rss/customerreviews/page=1/id=1535395757/sortby=mostrecent/json (pages 1-10, both sorts) - Student Driving Logger 191 reviews - opened 2026-12-07
+S9 https://www.michigan.gov/documents/sos/Michigan_supervised_driving_log_572744_7.pdf - Michigan log rev 08/2019 - opened 2026-12-07 (pdftotext)
+S10 https://education.delaware.gov/wp-content/uploads/2025/09/parents_50-hour_booklet_2025.docx - Delaware booklet - 2025-09 - opened 2026-12-07
+S11 https://www.linnbenton.edu/community/comm-con-ed/driver-ed/documents/de-student-drive-log.pdf - Oregon driver-ed practice log - 2022-12-10 - opened 2026-12-07
+S12 https://itd.idaho.gov/wp-content/uploads/2026/03/Drive-Log-Template.pdf - Idaho parent-taught log - 2026-03 - opened 2026-12-07
+S13 Web search "driver education teacher parents driving log ..." - snippets for Maine student record sheet, Virginia DOE certification, Hawaii school slides - not opened
+S14 https://saferoadsalliance.org/programs.html - 25 states plus DC, no cost - opened 2026-12-07
+S15 https://wisconsindot.gov/Pages/dmv/teen-driver/prnt-spnsr/psdp.aspx - Wisconsin PSDP page - opened 2026-12-07
+S16 Web search "DMV supervised driving apps list approved" - only RI and DE government pages named an app - 2026-12-07
+S17 Web search "Colorado DR 2324 commercial log" - form wording as a summary - 2026-12-07
+S18 https://www.nsw.gov.au/driving-boating-and-transport/driving-nsw/driver-and-rider-licences/driver-licences/learner-driver-licence/learners-driver-log-book-app - NSW single-app notice - opened 2026-12-07
+S19 https://opendata.transport.nsw.gov.au/innovation/learnerdriver - NSW Innovation Challenge outcome - opened 2026-12-07
+S20 Web search "Parent's Supervised Driving Program ... businesswire" - WI and WY handout, 10-year release (search summary) - 2026-12-07
+S21 https://developer.android.com/develop/ui/views/layout/webapps/trusted-web-activities - TWA overview - opened 2026-12-07
+S22 https://developer.chrome.com/docs/android/trusted-web-activity and /whats-new - TWA quality criteria, App Bundle - 2020-12 - opened 2026-12-07
+S23 https://support.google.com/googleplay/android-developer/answer/9899034 - Play Spam policy webview clause - opened 2026-12-07
+S24 https://support.google.com/googleplay/android-developer/answer/14151465 - closed-test rule for new personal accounts - opened 2026-12-07

@@ -192,7 +192,7 @@ open the range you need.
 | `.github/workflows/deploy.yml` | | Version bump + SFTP upload list; `actions/checkout` pinned to a commit SHA (tag in a comment); SFTP still uses `sshpass` until a key secret exists |
 | `tests/workflow.spec.js` | 29 | Every workflow `uses:` pinned to a 40-hex SHA with its tag; deploy checks `.github/known_hosts` strictly |
 | `docs/state-requirements.md` | | Audit of `STATE_REQS` against official sources (checked 2026-11-05) |
-| `docs/research.md` | 393 | Competitor research (phase 8): landscape and prices, what rivals do better, the empty-home answer (section 4), 17 ranked features (section 5), what not to build |
+| `docs/research.md` | 230 | Product research, refreshed 2026-12-07 (`/research`): comparables, counted user voice, makers, ranked features R1-R40 (ids permanent; `docs/BACKLOG.md` sources point at them), do not build, open questions. Evidence in `docs/research/`: `brief.md`, one notes file per angle, `check.md` (claims re-opened), `log.md` (one entry per run, newest first), `previous-report.md` (the phase 8 report of 2026-11-08) |
 | `docs/overhaul-state.md`, `docs/overhaul-findings.md`, `docs/overhaul-summary.md` | | Overhaul ledger, deferred and unconfirmed findings per phase, and the end-of-overhaul summary with the top ten next steps |
 
 ---
