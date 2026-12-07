@@ -32,8 +32,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B5 | Supervisor list: `settings.supervisors`, `session.supervisorId`, picker in manual, quick add and drive idle; synced in the sealed blob with a merge rule, never in `parentSummary` | R2, research 5.1 | M | 3 | done 2026-12-04 |
 | B6 | Per-state rules in `STATE_REQS`: `nightOffsetMin` (OH 30), `badWeather` (PA 5), `checkpoints` (MI), `categories` (TX), each with a source line in `docs/state-requirements.md` | R3, research 5.1 | M | 3 | done 2026-12-04 |
 | B7 | State-form print logs: a `FORMS` map used by `printLog`, Ohio BMV 5791 first, then CA, VA, TX, MN, IN, FL | R1, research 5.1 | L | 3 | done 2026-12-04 (VA split out as B38) |
-| B40 | Say "no account, no login, no ads; your hours stay on this phone; export any time" on the first-run panel (`firstRunHTML`), onboarding, home and Settings, beside an export button; lead with "no login" | R18 | S | 3 | todo |
-| B41 | More state-form prints in `FORMS`, built only from opened official forms: CO DR 2324 first, then NV DLD-130 (NV accepts only it or RoadReady), then NC DL-4A, VT VN-210, ME MVE-21, ID, NE, then WI HS-303 and MI, then one-page certifications (NY MV-262, NJ BA-CSD, KY, PA DL-180C). L: split one state or a small group per batch. VA stays B38 | R1, research 2026-12-07 | L | 3 | todo |
+| B40 | Say "no account, no login, no ads; your hours stay on this phone; export any time" on the first-run panel (`firstRunHTML`), onboarding, home and Settings, beside an export button; lead with "no login" | R18 | S | 3 | done 2026-12-07 |
+| B41 | More state-form prints in `FORMS`, built only from opened official forms: CO DR 2324 first, then NV DLD-130 (NV accepts only it or RoadReady), then NC DL-4A, VT VN-210, ME MVE-21, ID, NE, then WI HS-303 and MI, then one-page certifications (NY MV-262, NJ BA-CSD, KY, PA DL-180C). L: split one state or a small group per batch. VA stays B38. Step 1 (CO) done 2026-12-07; next NV DLD-130, whose PDF must be opened first | R1, research 2026-12-07 | L | 3 | todo |
 | B38 | Virginia state-form print: needs-decision. doe.virginia.gov answers 403 to every automated fetch, so the VDOE 45-Hour Parent/Teen Driving Guide log could not be checked. Recommendation: Nick downloads the guide (doe.virginia.gov, showpublisheddocument 55134) into `docs/`, then a session adds `FORMS.VA` from it; until then VA prints the generic record | B7 | S | 2 | needs-decision |
 | B8 | A second delete inside the 5 s undo window overwrites `undoSession`, so the first drive can no longer be undone; keep an undo stack (or undo the latest and say so) | state-persist-6 | S | 2 | done 2026-12-04 |
 | B9 | Drive idle pre-drive checklist in the empty lower half: phone down (Driving Focus link), supervisor, keep the screen on | research 4 | S | 2 | done 2026-12-04 |
@@ -44,7 +44,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B14 | Completion certificate to print and share (totals only) | R14 | S | 2 | done 2026-12-04 |
 | B15 | Rate-limit counter files out of the shared temp dir into a private folder under `rtr-sync-data/` (already `.htaccess`-denied), opened without following symlinks | server-tmp-ratelimit-files | S | 2 | done 2026-12-04 |
 | B16 | Pin `actions/checkout` in `deploy.yml` to a full commit SHA (keep the tag in a comment) and keep `.github/known_hosts`. Decided: pin now; SSH key auth waits until Nick adds a key secret, so leave `sshpass` as it is and say so in the done note | platform-deploy-pin | S | 2 | done 2026-12-04 |
-| B42 | Wake lock bug: the screen lock is requested once in `launchDriveRuntime` and never again, and the browser drops it when the page hides, so after an app switch the screen can sleep for the rest of the drive. Re-request it in the `visibilitychange` handler when visible with `activeSession` set; test with a fake `navigator.wakeLock` | R34 | S | 2 | todo |
+| B42 | Wake lock bug: the screen lock is requested once in `launchDriveRuntime` and never again, and the browser drops it when the page hides, so after an app switch the screen can sleep for the rest of the drive. Re-request it in the `visibilitychange` handler when visible with `activeSession` set; test with a fake `navigator.wakeLock` | R34 | S | 2 | done 2026-12-07 |
 | B43 | "Moving from RoadReady?" help: open the Log tab, Export Driving Report, copy day, night and total into Settings → Hours logged before ReadyToRoll, keep the PDF. Text only; the importer stays B39 | R6 | S | 2 | todo |
 | B44 | Show how each drive was recorded (live GPS, backfilled, manual, quick add) in the detail and on the prints, and the manual-hours share on the certificate. `manual`/`quick` are stored but never read; keep `backfillMin` instead of deleting it in `stopDrive` | R19 | S | 2 | todo |
 | B45 | Night split you can trust: a golden-fixture test that loads every old session shape and pins day and night minutes, so no update drops or flips them; show the night rule (sunset, state offset, state centre for manual drives) in the detail and the generic print | R20 | S | 2 | todo |
@@ -209,6 +209,16 @@ badges; revoke and Clear all delete the old approvals blob; `mergeSyncData` keep
 Known limit (as designed): the teen holds `k` too, so an approval attests the link holder. A revoked link's holder can re-create its old approvals
 blob (nobody reads it; it expires with the TTL). Tests in `tests/approvals.spec.js`. 452 passed, 1 skipped; the known `sync-import` two-device flake
 (and two other load-only timeouts) showed once each across three full runs and passed on repeat.
+
+**B40 (2026-12-07, cb00b22/merge 2d453bb).** `promiseHTML`: "No login, no account, no ads." then "Your hours stay on this phone" (with sync on: "on your devices;
+sync is end-to-end encrypted") and "Export any time"; `#fr-promise` on the first-run panel, `#home-promise` under the backup line with an Export button
+(exportJSON now refreshes the backup line), `#settings-promise` in the Data card, `#ob-promise` on onboarding step 1. No landing page (Nick's open question). Tests in `tests/promise.spec.js`.
+**B41 step 1 (2026-12-07, 1061df9/merge 777d09e).** `FORMS.CO` DR 2324 (rev. 02/11/22, opened from the official PDF text): `coSheetsHTML` prints sheets of 13 drives with
+page totals; grand totals, the certification and the one signature on the last sheet; prior hours are named, not added. Source line in `docs/state-requirements.md`.
+Next step: NV DLD-130 (PDF still unopened; dmv.nv.gov answered 403 before). `tests/forms.spec.js` 'a state without a form' uses NV: change it when NV lands.
+**B42 (2026-12-07, 15f6192/merge 621979d).** `requestWakeLock` before `launchDriveRuntime`: one request at a time, asked again by the visibilitychange handler while a drive is live,
+skipped while hidden, a sentinel's release event clears `wakeLock`, a grant after stop is let go. Tests in `tests/wake-lock.spec.js` (fake `navigator.wakeLock` and `document.hidden`).
+**Batch 2026-12-07 (B40, B41 step 1, B42).** 461 tests: 460 passed, 1 skipped (4 workers). At 8 workers the machine was loaded and page.goto timeouts hit 2-7 tests a run; all passed on rerun.
 
 ## Designs taken without asking (Nick's standing instruction, 2026-12-06)
 
