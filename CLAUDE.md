@@ -23,6 +23,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 `rtr_settings.priorTotal`/`priorNight` hold hours logged before the app (B18): per device like `customTotal`, not in the teen sync blob; `parentSummary` sends them as `prior:{total,night}` only.
 B34: a session may carry `reflect:{mood:1-3,well,work}` (synced and exported with the drive); `rtr_settings.agreement` (the driving agreement) rides in the sealed blob beside `supervisors` and exports; `rtr_settings.reflectSkip` is device-only. None of them is in `parentSummary`.
 (tombstones `[{id,at}]`; older builds stored plain id strings). Old `dl_*` keys are migrated once at load.
+B36 teen profiles: `rtr_profiles` `{active,list:[{id,name}]}` (device-only: never synced, exported or in `parentSummary`; written only once a second driver is added). Profile `main` keeps the keys above; any other profile stores each of them as `key~id`. Always read and write through `sk(key)`. Each profile has its own `rtr_settings`, so its own sync code, write key and parent link; `connectSyncCode` refuses a code another profile on the phone uses. Switching reloads the page.
 
 ## Build, run, test (Windows PowerShell 5.1)
 There is no build. To run the app locally (GPS needs HTTPS or localhost):
@@ -43,7 +44,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (434 tests; under a minute; it starts its own server on port 4173).
+Run the suite (447 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -116,6 +117,7 @@ open the range you need.
 | State requirements | 720–797 | `APP_VERSION` 720 (read from the `rtr-version` meta), `STATE_REQS` 725 (all 50 states + DC; audit in `docs/state-requirements.md`), `CATEGORY_TAGS`/`sessionCategory` (B6, after `STATE_REQS`; OH `nightOffsetMin`, MI `checkpoints`, TX `categories`), `WX_DESC` 779, `wxEmoji` 790 |
 | Skills, milestones, themes, tips | 798–913 | `SKILLS` 800, `MILESTONES` 829, `ACCENT_COLORS` 849, `VIBE_THEMES` 858, `CAR_EMOJIS` 868, `DRIVING_TIPS` 870 |
 | App state | 914–954 | `dl_*` migration IIFE 917, `settings`/`sessions`/`skillsData`/`activeSession` 926–929, `gpsWatchId`/`wakeLock` 934, `syncStatus` 942, history filters 947–949 |
+| Teen profiles (B36) | `// ── Teen profiles (B36)` after the `dl_*` migration; card functions before `renderSettingsView` | `PROFILES_KEY`, `PROFILE_KEYS`, `loadProfiles` (self-heals from `rtr_settings~id` keys), `sk`, `profileSettings`, `profileLabel`, `activeProfileId`; `syncProfileName` (from `saveSettings`), `profileWithCode`, `profilesCardInner` (`#profiles-card` in Settings), `updateProfileChip` (`#profile-chip` in the header, shown with 2+ drivers), `switchProfile` (flushes a pending push, then reloads), `addProfile`, `removeProfile` |
 | Persistence | 955–1045 | tombstones `addTombstones` 967, `loadTombstones` 975, `saveDeletedId` 981, `loadSettings` 991, `defaultSettings` 1005, `loadSessions`/`saveSessions` 1010–1015, `onSessionsChanged` 1024, `renderSessionViews` 1031, `loadSkillsData` 1037, `genId` 1043 |
 | Theme / accent / font | 1046–1121 | `accentHsl` 1048, WCAG maths `relLum`/`contrastRatio`/`readableHsl` 1053–1059, `applyThemeInks` 1064 (per-theme contrast inks), `applyTheme` 1090, `updateAvatar` 1102, `getTipOfDay` 1109, `handbookLinkHTML` 1115 |
 | Requirements and stats | 1122–1250 | `getReqs` 1126, `weatherFlags` 1138 (its `.inclement`), `sunAltitude` 1150, `nightMinutes` 1159, `STATE_CENTER` 1169, `applyNightSplit` 1189 (stores `nightOffsetMin`), `resplitForState` (B6, after it: re-splits sun drives at load, state change, sync merge, import), `sessionNightMin` 1199, `computeTotals` 1206 (category drives go to `categoryHours` only), `getTotals` 1233 (adds prior hours), `cleanPrior`/`priorOf` (B18, after `computeTotals`: starting hours, capped 999, night ≤ total; `driveHours` excludes them), `newestFirst` 1236, `getStreak` 1241, `getWeekStreak` (B1, after `getStreak`) |
@@ -168,6 +170,7 @@ open the range you need.
 | `tests/state-rules.spec.js` | 99 | Per-state rules: TX category chips and category-only hours, MI checkpoints on dashboard and home, OH/TX goal sentences |
 | `tests/focus-restore.spec.js` | | B31: typing, focus and caret across theme/font/car re-renders, stored value wins, keyboard Enter on swatches, car options, font buttons, filter chips and sort |
 | `tests/theme-art.spec.js` | | B32: retro header colours at 4.5:1, neon glow, swatch ring and hairline (Dark on midnight), slider thumb ring |
+| `tests/profiles.spec.js` | | B36: one driver writes no registry, add/switch/rename/remove, keys per profile, sync codes and write keys per profile, refused shared code, pending push flushed on switch, Clear all per driver, self-heal, names never on the wire or in exports |
 | `tests/coaching.spec.js` | | B35: off by default, hard brake/start counting (accuracy, gaps, one event per run), home line and detail with braking tips, Settings toggle, never on the wire/sealed blob/parent summary/exports, delete with undo, sync removal, Clear all, short drive |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
