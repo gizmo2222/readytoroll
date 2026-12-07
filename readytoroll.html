@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eAuNeSB+JFso6KVhnwx8bKydnwTO8a0YE0RXcDkXsXM=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vTGNyP0uWabvioJeTZI3IBe7Tz8HG/082HGXmHgQ0hs=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -346,6 +346,12 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .rem-days{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:6px;margin:6px 0 12px}
 .rem-days .tag-chip{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .backup-line{display:block;width:100%;min-height:44px;margin:6px 0 4px;padding:10px 12px;background:none;border:1px solid var(--border);border-radius:10px;color:var(--muted);font:inherit;font-size:.78rem;text-align:left;cursor:pointer}
+.promise-line{display:flex;align-items:center;gap:8px;margin:6px 0 4px;font-size:.78rem;color:var(--muted);line-height:1.4}
+.promise-line .pl-text{flex:1}
+.promise-line strong{color:var(--text)}
+.promise-line .pl-export{flex:0 0 auto;min-height:44px;padding:0 14px;font-size:.8rem}
+.onboard-promise{font-size:.8rem;color:var(--muted);text-align:center;margin:-12px 0 18px;line-height:1.4}
+.onboard-promise strong{color:var(--text)}
 .backup-line.stale{color:var(--amber-ink);background:var(--amber-lt);border-color:transparent}
 /* Nav active top-bar */
 .nav-btn::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:3px;background:var(--accent);border-radius:0 0 3px 3px;transition:width .2s}
@@ -728,6 +734,7 @@ html.rtr-framed body>*:not(#frame-guard){display:none!important}
       <div class="onboard-icon">🚗</div>
       <div class="onboard-title">Welcome to ReadyToRoll</div>
       <div class="onboard-sub">Track every supervised drive toward your license. What's the driver's name?</div>
+      <div class="onboard-promise" id="ob-promise"><span aria-hidden="true">🔒</span> <strong>No login, no account, no ads.</strong> Your hours stay on this phone.</div>
       <div class="form-group"><input type="text" id="ob-name" aria-label="Driver's first name" placeholder="Driver's first name" style="text-align:center;font-size:1.1rem;font-weight:700"></div>
       <button class="btn-save" data-click="obNext" data-arg="1">Continue →</button>
     </div>
@@ -1809,6 +1816,8 @@ function scheduleSyncPush(){
 function updateSyncUI(){
   const bl=document.getElementById('backup-line');
   if(bl)bl.outerHTML=backupLineHTML();
+  const pl=document.getElementById('home-promise');
+  if(pl)pl.outerHTML=promiseHTML('home-promise',true);
   const dot=document.getElementById('sync-status-dot');
   const txt=document.getElementById('sync-status-txt');
   if(!dot||!txt)return;
@@ -2942,6 +2951,7 @@ function renderHome(){
       </div>
     `:`<button class="btn-big btn-stop" data-click="navigate" data-arg="drive" style="width:100%;margin-top:4px">Go to Live Drive →</button>`}
     ${backupLineHTML()}
+    ${promiseHTML('home-promise',true)}
     ${tipHTML}
   `;
   animateRing(document.getElementById('home-content'));
@@ -3108,6 +3118,7 @@ function firstRunHTML(reqs,carHTML=''){
       <button class="btn-outline" data-click="openManualModal">📝 Add past drives<span class="fr-sub">Drives you logged on paper or somewhere else</span></button>
     </div>
     ${handbookLinkHTML(settings.state)}
+    ${promiseHTML('fr-promise',false)}
     ${carHTML}
   </div>`;
 }
@@ -3259,6 +3270,12 @@ function fmtAgo(at,now=Date.now()){
   if(min<60)return min+' min ago';
   const h=Math.floor(min/60);if(h<24)return h+' h ago';
   const d=Math.floor(h/24);return d===1?'1 day ago':d+' days ago';
+}
+// B40: what the app does not do, said where people decide whether to trust it (first run, onboarding, home, Settings).
+// Leads with "no login". With sync on, the hours also live in the sealed cloud blob, so the second sentence says so.
+function promiseHTML(id,withExport){
+  const where=settings.syncCode?'Your hours stay on your devices; sync is end-to-end encrypted.':'Your hours stay on this phone.';
+  return`<div class="promise-line" id="${id}"><span aria-hidden="true">🔒</span><span class="pl-text"><strong>No login, no account, no ads.</strong> ${where} Export any time.</span>${withExport?'<button class="btn-outline pl-export" data-click="exportJSON" aria-label="Export a JSON backup">Export</button>':''}</div>`;
 }
 // Backup health on home: when this device last synced, or when it last exported a JSON backup (both device-only)
 const BACKUP_STALE_DAYS=14;
@@ -4528,6 +4545,7 @@ function renderSettingsView(){
     </div>
     <div class="card" id="data-card">
     <div class="section-title" style="margin-top:0">💾 Data</div>
+    ${promiseHTML('settings-promise',false)}
     <div class="btn-row">
       <button class="btn-outline" data-click="exportJSON">Export JSON</button>
       <button class="btn-outline" data-click="exportCSV">Export CSV</button>
@@ -4651,6 +4669,8 @@ function exportPayload(){
 function exportJSON(){
   download('ReadyToRoll.json',JSON.stringify(exportPayload(),null,2),'application/json');
   settings.lastExportAt=Date.now();saveSettings();
+  const bl=document.getElementById('backup-line');
+  if(bl)bl.outerHTML=backupLineHTML();
 }
 
 // Normalise one imported or synced session, or return null if it can't be counted.

@@ -45,7 +45,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (453 tests; under a minute; it starts its own server on port 4173).
+Run the suite (456 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -131,7 +131,7 @@ open the range you need.
 | Parent read-only view | 1754–1844 | `computeEarnedMilestones` 1756, `initParentView` 1764 |
 | Records, badges, milestones, confetti | 1845–1997 | `getPersonalRecords` 1847, `updateSkillsBadge` 1878, `checkMilestones` 1889, confetti IIFE 1909–1984 (`launchConfetti` 1967), `milestonesHTML` 1985 |
 | Weekly chart and navigation | 1998–2084 | `weeklyChartHTML` 2000, `navigate` 2050, swipe handlers 2072 |
-| Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
+| Home and dashboard | 2085–2342 | `renderHome` 2087, `renderDashboard` 2183, `progressLeft` 2260, `nextCheckpoint`/`stateRulesHTML`/`homeCheckpointHTML` (B6, after `progressLeft`: `#checkpoint-card`, `#category-card`, `#home-checkpoint`), `goalSentence`/`firstRunHTML` (B3, before-first-drive panel), `promiseHTML` (B40, "No login, no account, no ads" line: `#fr-promise`, `#home-promise` with Export, `#settings-promise`; onboarding step 1 has `#ob-promise`), `homePace`/`paceCardHTML` (B2, `#pace-card`), `goalCard` 2261, `progressRing` 2303, `sessionRowHTML` 2317, `emptyStateHTML` 2335 |
 | Skills view | 2343–2419 | `renderSkills` 2345, `toggleTip` 2384, `setSkill` 2390, `suggestSkill` 2406 |
 | Smoothness coaching (B35) | `// SMOOTHNESS COACHING` banner, before Crash safety | `settings.coaching` (device-only), `COACH_KEY` `rtr_coaching`, `coachFix` (called from `handleFirstFix` and `onPosition` before the 5 m filter: good fixes, accuracy < 30 m, 1-5 s apart, over 7 mph/s, a brake only from over 5 mph, one event per run; live counts on `activeSession.coach`, deleted in `stopDrive`), `coachingFor`/`setCoaching`/`takeCoaching`/`pruneCoaching` (in `onSessionsChanged`), `undoCoach` (held for Undo), `coachNoteHTML` (`#coach-note` on home after the drive), `coachDetailHTML` (`#d-coach`), `openCoachTips` (Skills, braking tip open), `coachCardInner` (`#coach-card` in Settings) |
 | Drive view (live GPS) | 2420–2693 | `renderDrive` 2423, `initDriveMap` 2453, `renderDrivePanel` 2481, `startDrive` 2505, `handleFirstFix` 2545, `onPosition` 2572, `checkStopDetection` 2607 (idle warn 5 min, auto-stop 10 min, not while hidden), `updateCompass` 2637, `stopDrive` 2646 (thins the route with `thinRoute`, next to `routeSegments`, after computing the distance) |
@@ -175,6 +175,7 @@ open the range you need.
 | `tests/profiles.spec.js` | | B36: one driver writes no registry, add/switch/rename/remove, keys per profile, sync codes and write keys per profile, refused shared code, pending push flushed on switch, Clear all per driver, self-heal, names never on the wire or in exports |
 | `tests/coaching.spec.js` | | B35: off by default, hard brake/start counting (accuracy, gaps, one event per run), home line and detail with braking tips, Settings toggle, never on the wire/sealed blob/parent summary/exports, delete with undo, sync removal, Clear all, short drive |
 | `tests/approvals.spec.js` | | B37: `sha256Hex` against WebCrypto, parent approve one/all on a derived sealed blob, link's write key refused on the summary and sync blobs, allow-list unchanged, teen badges, edited since approval, re-approve, revoke carry-over and old blob deleted, Clear all, blob entries checked, import/export/merge |
+| `tests/promise.spec.js` | | B40: the no-login line on onboarding, first run, home (Export button, sync wording) and Settings |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
