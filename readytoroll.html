@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-KR+3fVzpADFlu63Dn1e4onpFn42UlSIWKUoYSt+9bJQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eAuNeSB+JFso6KVhnwx8bKydnwTO8a0YE0RXcDkXsXM=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -449,6 +449,12 @@ html.rtr-framed body>*:not(#frame-guard){display:none!important}
 .parent-badge{display:inline-flex;align-items:center;gap:4px;background:var(--green-lt);color:var(--green-ink);font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:99px;margin-top:6px}
 .parent-session-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
 .parent-session-row:last-child{border-bottom:none}
+.ps-approve{flex:0 0 auto;min-height:44px;padding:6px 12px;font-size:.78rem}
+.ps-appr-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:.8rem;font-weight:600}
+.ps-appr-note{font-size:.78rem;color:var(--muted);margin-bottom:8px}
+.appr-badge{display:inline-block;font-size:.65rem;font-weight:700;border-radius:99px;padding:2px 8px;flex-shrink:0}
+.appr-badge.ok{background:var(--green-lt,rgba(22,163,74,.12));color:var(--green-ink)}
+.appr-badge.edited{background:var(--amber-lt,rgba(217,119,6,.12));color:var(--amber-ink)}
 .ps-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
 .ps-info{flex:1;min-width:0}.ps-title{font-size:.84rem;font-weight:600}
 .ps-meta{font-size:.7rem;color:var(--muted);margin-top:1px}.ps-dur{font-size:.82rem;font-weight:700;color:var(--accent-ink);flex-shrink:0}
@@ -1648,7 +1654,8 @@ function mergeSyncData(data) {
     if (!r) continue;
     const mine = byId.get(r.id);
     if (!mine) { byId.set(r.id, r); added++; }
-    else if ((r.updatedAt || '') > (mine.updatedAt || '')) { byId.set(r.id, r); changed++; }
+    else if ((r.updatedAt || '') > (mine.updatedAt || '')) { const a = newerApproval(r.approval, mine.approval); if (a) r.approval = a; byId.set(r.id, r); changed++; }
+    else if (r.approval && newerApproval(mine.approval, r.approval) !== mine.approval) { mine.approval = r.approval; changed++; }   // B37: the newest approval per drive is kept
   }
   for (const [id, s] of [...byId]) {
     if (!tomb.has(id)) continue;
@@ -1790,6 +1797,7 @@ async function pullSyncNow() {
     syncStatus = 'err';
   }
   updateSyncUI();
+  if (syncStatus === 'ok') await syncApprovalsNow();   // B37: the parent's approvals, best effort
 }
 
 function scheduleSyncPush(){
@@ -1852,6 +1860,7 @@ async function createParentLink(){
     toast('Could not create parent link — check your connection');
     return false;
   }
+  if (sessions.some(s => s.approval)) await syncApprovals();   // B37: carry approvals over to the new link
   return true;
 }
 
@@ -1860,7 +1869,11 @@ async function revokeParentToken(){
   const old = settings.parent;
   if (await createParentLink()) {
     let gone = true;
-    if (old) { const r = await writeKeyFor(settings.syncCode, old.token).then(wk => syncCall('delete', { id: old.token }, wk)).catch(()=>null); gone = !!(r && r.ok); }
+    if (old) {
+      const r = await writeKeyFor(settings.syncCode, old.token).then(wk => syncCall('delete', { id: old.token }, wk)).catch(()=>null);
+      const a = old.key ? await deleteApprovals(old.key).catch(()=>null) : { ok: true };   // B37: the old link's approvals blob
+      gone = !!(r && r.ok && a && a.ok);
+    }
     renderSettings();
     toast(gone ? 'Parent link revoked and regenerated' : 'Old link could not be removed — try again online');
   }
@@ -2350,6 +2363,173 @@ function saveQuickDrive(){
 }
 
 // ═══════════════════════════════════════════════════
+// PARENT APPROVALS (B37)
+// ═══════════════════════════════════════════════════
+// The parent link's key k (URL fragment and the teen's devices only, never the server) derives a second
+// blob for approvals: its id, its write key and its seal key. The server can't tie that id to the parent
+// token, and the link still can't write the summary or the sync blob (their write keys need the sync code).
+// An approval is {h,at}: h fingerprints the hour fields parentSummary already carries, so an edit shows.
+const APPROVALS_MAX=2000;
+const SHA_C=(()=>{const k=[],h=[];for(let n=2;k.length<64;n++){let p=true;for(let d=2;d*d<=n;d++)if(n%d===0){p=false;break;}
+  if(p){if(h.length<8)h.push((Math.sqrt(n)*2**32)|0);k.push((Math.cbrt(n)*2**32)|0);}}return{k,h};})();
+// Synchronous SHA-256, so history and the parent view can show approval state while rendering
+function sha256Hex(str){
+  const K=SHA_C.k,m=new TextEncoder().encode(str),l=m.length,n=((l+9+63)>>6)<<4,w=new Uint32Array(n),W=new Uint32Array(64),h=SHA_C.h.slice();
+  for(let i=0;i<l;i++)w[i>>2]|=m[i]<<(24-(i&3)*8);
+  w[l>>2]|=0x80<<(24-(l&3)*8);w[n-1]=(l*8)>>>0;w[n-2]=Math.floor(l/2**29);
+  const r=(x,s)=>(x>>>s)|(x<<(32-s));
+  for(let j=0;j<n;j+=16){
+    for(let t=0;t<64;t++){
+      if(t<16){W[t]=w[j+t];continue;}
+      const a=W[t-15],b=W[t-2];
+      W[t]=((r(a,7)^r(a,18)^(a>>>3))+(r(b,17)^r(b,19)^(b>>>10))+W[t-7]+W[t-16])|0;
+    }
+    let [a,b,c,d,e,f,g,hh]=h;
+    for(let t=0;t<64;t++){
+      const t1=(hh+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[t]+W[t])|0;
+      const t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))|0;
+      hh=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+    }
+    [a,b,c,d,e,f,g,hh].forEach((v,i)=>{h[i]=(h[i]+v)|0;});
+  }
+  return h.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+// Same inputs on the teen's drive and on the parent's summary copy (both come from parentSummary's fields)
+function approvalHash(s){
+  return sha256Hex([s.id,s.startTime,Number(s.duration),s.isNight?1:0,sessionNightMin(s)].join('|')).slice(0,16);
+}
+function cleanApproval(a){
+  if(!a||typeof a!=='object'||Array.isArray(a))return null;
+  const at=Number(a.at);
+  if(typeof a.h!=='string'||!/^[0-9a-f]{16}$/.test(a.h)||!Number.isFinite(at)||at<=0||at>Date.now()+864e5)return null;
+  return{h:a.h,at:Math.round(at)};
+}
+function capApprovals(m){
+  const ids=Object.keys(m);if(ids.length<=APPROVALS_MAX)return m;
+  const out=Object.create(null);
+  for(const id of ids.sort((x,y)=>m[y].at-m[x].at).slice(0,APPROVALS_MAX))out[id]=m[id];
+  return out;
+}
+// Whoever holds the link can write the blob, so every entry is checked on read
+function cleanApprovals(src){
+  const out=Object.create(null);
+  if(!src||typeof src!=='object'||Array.isArray(src))return out;
+  for(const id of Object.keys(src)){if(!SESSION_ID_RE.test(id))continue;const a=cleanApproval(src[id]);if(a)out[id]=a;}
+  return capApprovals(out);
+}
+const newerApproval=(a,b)=>!b?a:!a?b:(b.at>a.at?b:a);
+const apprKeyCache=new Map();
+async function approvalKeys(kB64){
+  if(apprKeyCache.has(kB64))return apprKeyCache.get(kB64);
+  const raw=b64u.dec(kB64),te=new TextEncoder();
+  const mac=await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const id=toHex(await crypto.subtle.sign('HMAC',mac,te.encode('readytoroll/approvals/v1/id')));
+  const hk=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);
+  const derive=(info,alg,use)=>crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(0),info:te.encode(info)},hk,alg,false,use);
+  const wk=await derive('readytoroll/approvals/v1/write',{name:'HMAC',hash:'SHA-256',length:256},['sign']);
+  const write=toHex(await crypto.subtle.sign('HMAC',wk,te.encode(id)));
+  const key=await derive('readytoroll/approvals/v1/seal',{name:'AES-GCM',length:256},['encrypt','decrypt']);
+  const out={id,write,key};apprKeyCache.set(kB64,out);return out;
+}
+// No blob yet (404) or one that won't open reads as empty; a network or server error throws
+async function getApprovals(kB64){
+  const {id,key}=await approvalKeys(kB64);
+  const d=await syncCall('get',{id});
+  if(d.status===404)return Object.create(null);
+  if(!d.ok)throw new Error(d.error||'Approvals unavailable');
+  let data=null;try{data=await unseal(key,d.blob);}catch{}
+  return cleanApprovals(data&&data.v===1?data.approvals:null);
+}
+async function putApprovals(kB64,map){
+  const {id,key,write}=await approvalKeys(kB64);
+  const d=await syncCall('put',{id,blob:await seal(key,{v:1,approvals:capApprovals(map)})},write);
+  if(!d.ok)throw new Error(d.error||'Could not save');
+}
+async function deleteApprovals(kB64){
+  const {id,write}=await approvalKeys(kB64);
+  return syncCall('delete',{id},write);
+}
+// Teen side: copy the parent's approvals onto the drives (s.approval, synced and exported, so they outlive a
+// revoke) and put back any this device holds that the blob lacks (seeds a new link's blob). Best effort.
+async function syncApprovalsNow(){
+  const p=settings.parent;if(!p||!p.key)return false;
+  try{
+    const remote=await getApprovals(p.key);
+    let changed=false,missing=false;
+    for(const s of sessions){
+      const a=remote[s.id];
+      if(a&&newerApproval(s.approval,a)!==s.approval){s.approval={h:a.h,at:a.at};changed=true;}
+      else if(s.approval&&(!a||s.approval.at>a.at)){remote[s.id]=s.approval;missing=true;}
+    }
+    if(changed){saveSessions();renderSessionViews();}
+    if(missing&&settings.parent===p)await putApprovals(p.key,remote);
+    return true;
+  }catch{return false;}
+}
+function syncApprovals(){return syncSerial(syncApprovalsNow);}
+function approvalState(s){return !s.approval?'':s.approval.h===approvalHash(s)?'ok':'edited';}
+function approvalBadgeHTML(s){
+  const st=approvalState(s);
+  return st==='ok'?'<span class="appr-badge ok">✓ Parent approved</span>':st==='edited'?'<span class="appr-badge edited">✎ Edited since approval</span>':'';
+}
+function detailApprovalHTML(s){
+  const st=approvalState(s);if(!st)return'';
+  const when=new Date(s.approval.at).toLocaleDateString([],{month:'short',day:'numeric'});
+  return`<div class="detail-item" id="d-approval" style="grid-column:1/-1"><div class="di-label">Parent approval</div><div class="di-val">${st==='ok'?'✓ Approved '+esc(when):'✎ Approved '+esc(when)+', edited since'}</div></div>`;
+}
+
+// Parent side: the link's key, the summary's drives and the approvals read at load
+let parentAppr=null;
+function parentDrivesHTML(){
+  const {sessions:list,approvals,err}=parentAppr;
+  const recent=newestFirst(list).slice(0,5);
+  const state=s=>{const a=approvals[s.id];return !a?'':a.h===approvalHash(s)?'ok':'edited';};
+  const waiting=list.filter(s=>state(s)!=='ok').length;
+  const head=err?'<div class="ps-appr-note">Approvals are unavailable right now. Reload to try again.</div>'
+    :waiting?`<div class="ps-appr-bar"><span>${waiting} drive${waiting===1?'':'s'} waiting for your approval</span><button class="btn-outline ps-approve" data-click="parentApproveAll">✓ Approve all</button></div>`
+    :list.length?'<div class="ps-appr-note">✓ You have approved every drive.</div>':'';
+  const btn=(s,label)=>`<button class="btn-outline ps-approve" data-click="parentApprove" data-arg="${esc(s.id)}" aria-label="${label} the drive on ${esc(fmtDate(hasLocalDate(s)?dayDate(s.localDate):s.startTime))}">${label}</button>`;
+  return head+`<div class="card">
+    ${recent.length?recent.map(s=>{const st=state(s);return`<div class="parent-session-row" data-id="${esc(s.id)}">
+      <div class="ps-icon ${s.isNight?'s-night':'s-day'}">${s.isNight?'🌙':'☀️'}</div>
+      <div class="ps-info">
+        <div class="ps-title">${fmtDate(hasLocalDate(s)?dayDate(s.localDate):s.startTime)}</div>
+        <div class="ps-meta">${s.isNight?'Night':'Day'}${s.tags&&s.tags.length?' · '+s.tags.map(t=>esc(tagLabel(t))).join(', '):''}${st==='edited'?' · ✎ edited since you approved':''}</div>
+      </div>
+      <div class="ps-dur">${fmtDur(s.duration)}</div>
+      ${err?'':st==='ok'?'<span class="appr-badge ok">✓ Approved</span>':btn(s,st==='edited'?'Re-approve':'Approve')}
+    </div>`;}).join(''):'<div style="color:var(--muted);font-size:.84rem">No drives recorded yet</div>'}
+  </div>`;
+}
+function renderParentDrives(){const el=document.getElementById('parent-drives');if(el&&parentAppr)el.innerHTML=parentDrivesHTML();}
+let parentApproveBusy=false;
+async function parentApprove(ids){
+  if(!parentAppr||parentAppr.err||parentApproveBusy)return;
+  const pick=parentAppr.sessions.filter(s=>ids.includes(s.id));
+  if(!pick.length)return;
+  parentApproveBusy=true;
+  try{
+    // Read again first, so an approval given on another phone is never overwritten
+    const cur=await getApprovals(parentAppr.k);
+    const at=Date.now();
+    for(const s of pick)cur[s.id]={h:approvalHash(s),at:Math.max(at,(cur[s.id]?.at||0)+1)};
+    await putApprovals(parentAppr.k,cur);
+    parentAppr.approvals=cur;
+    renderParentDrives();
+    toast(pick.length===1?'Drive approved ✓':pick.length+' drives approved ✓');
+  }catch{
+    toast('Could not save the approval — check your connection');
+  }finally{parentApproveBusy=false;}
+}
+function parentApproveAll(){
+  if(!parentAppr)return;
+  const ids=parentAppr.sessions.filter(s=>{const a=parentAppr.approvals[s.id];return !a||a.h!==approvalHash(s);}).map(s=>s.id);
+  if(!ids.length)return;
+  if(!confirm('Approve all '+ids.length+' drive'+(ids.length===1?'':'s')+' waiting for approval?'))return;
+  return parentApprove(ids);
+}
+
+// ═══════════════════════════════════════════════════
 // PARENT READ-ONLY VIEW
 // ═══════════════════════════════════════════════════
 function computeEarnedMilestones(remoteSessions,reqs,prior=null){
@@ -2385,7 +2565,10 @@ async function initParentView(token){
     const {totalPct,hoursLeft,nightLeft,inclementLeft,allMet}=progressLeft(reqs,totals);
     const leftLine=[hoursLeft>0?fmtLeft(hoursLeft)+' total left':'',nightLeft>0?fmtLeft(nightLeft)+' night left':'',
       inclementLeft>0?fmtLeft(inclementLeft)+' inclement left':''].filter(Boolean).join(' · ');
-    const recent=newestFirst(remoteSessions).slice(0,5);
+    // B37: approvals live in their own blob, read with the same link key; a failure only hides the buttons
+    let approvals=Object.create(null),apprErr=false;
+    try{approvals=await getApprovals(keyB64);}catch{apprErr=true;}
+    parentAppr={k:keyB64,sessions:remoteSessions,approvals,err:apprErr};
     contentEl.innerHTML=`
       <div class="parent-header">
         <div class="parent-app-name">ReadyToRoll — Parent View</div>
@@ -2421,17 +2604,8 @@ async function initParentView(token){
         ${MILESTONES.map(m=>`<div class="milestone-badge ${earned.has(m.id)?'earned':''}" title="${m.label}" aria-label="${earned.has(m.id)?'Milestone earned: '+esc(m.label):'Milestone not yet earned: '+esc(m.label)}"><div class="m-icon" aria-hidden="true">${m.icon}</div><div class="m-label">${m.label}</div></div>`).join('')}
       </div>
       <div class="section-title">Recent Drives</div>
-      <div class="card">
-        ${recent.length?recent.map(s=>`<div class="parent-session-row">
-          <div class="ps-icon ${s.isNight?'s-night':'s-day'}">${s.isNight?'🌙':'☀️'}</div>
-          <div class="ps-info">
-            <div class="ps-title">${fmtDate(hasLocalDate(s)?dayDate(s.localDate):s.startTime)}</div>
-            <div class="ps-meta">${s.isNight?'Night':'Day'}${s.tags&&s.tags.length?' · '+s.tags.map(t=>esc(tagLabel(t))).join(', '):''}</div>
-          </div>
-          <div class="ps-dur">${fmtDur(s.duration)}</div>
-        </div>`).join(''):'<div style="color:var(--muted);font-size:.84rem">No drives recorded yet</div>'}
-      </div>
-      <div style="text-align:center;margin-top:24px;font-size:.7rem;color:var(--muted);line-height:1.7">This is a read-only view shared by the driver.<br>Powered by ReadyToRoll</div>
+      <div id="parent-drives">${parentDrivesHTML()}</div>
+      <div style="text-align:center;margin-top:24px;font-size:.7rem;color:var(--muted);line-height:1.7">Shared by the driver. You can view progress and approve drives, nothing else;<br>approvals are encrypted and shown to the driver.<br>Powered by ReadyToRoll</div>
     `;
     animateRing(contentEl,80);
   }catch(e){
@@ -3169,6 +3343,7 @@ function sessionRowHTML(s, showSwipeDelete=true){
       <div class="s-title">${esc(addr)}</div>
       <div class="s-meta">${fmtDate(s.startTime)} · ${fmtTime(s.startTime)}${s.supervisor?' · 👤 '+esc(s.supervisor):''}${s.weather?' · <span class="nowrap">'+wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F</span>':''}</div>
       ${s.tags&&s.tags.length?`<div class="session-tags">${s.tags.map(t=>`<span class="session-tag">${esc(tagLabel(t))}</span>`).join('')}</div>`:''}
+      ${s.approval?`<div class="session-tags">${approvalBadgeHTML(s)}</div>`:''}
     </div>
     <div class="s-dur">${fmtDur(s.duration)}</div>
     ${showSwipeDelete?`<div class="swipe-delete-bg">🗑 Delete</div>`:''}
@@ -3936,6 +4111,7 @@ function showSessionDetail(id){
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
       ${coachDetailHTML(s)}
+      ${detailApprovalHTML(s)}
       ${(s.weather&&s.weather.windSpeed!=null)?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Wind</div><div class="di-val">${esc(s.weather.windSpeed)} mph · ${WX_DESC[s.weather.code]||'—'}</div></div>`:''}
     </div>
     <div class="notes-label" id="detail-tags-label">Tags</div>
@@ -4448,7 +4624,8 @@ async function clearAllData(){
       const {id}=await deriveSyncKeys(code);
       const r=await syncCall('delete',{id},await writeKeyFor(code,id));
       const p=settings.parent?await syncCall('delete',{id:settings.parent.token},await writeKeyFor(code,settings.parent.token)):{ok:true};
-      ok=!!(r.ok&&p.ok);
+      const a=settings.parent&&settings.parent.key?await deleteApprovals(settings.parent.key):{ok:true};   // B37
+      ok=!!(r.ok&&p.ok&&a.ok);
     }catch{ok=false;}
     if(!ok&&!confirm("Couldn't remove the cloud copy. Clear this device anyway? Your cloud copy stays and you can reconnect with your code."))return;
     clearTimeout(syncDebounceTimer);syncKeys=null;syncStatus='off';
@@ -4512,6 +4689,7 @@ function cleanImportedSession(s){
   capStr(out,'supervisor',80);capStr(out,'supervisorLicense',40);capStr(out,'notes',2000);
   if(out.supervisorId!=null&&!(typeof out.supervisorId==='string'&&SESSION_ID_RE.test(out.supervisorId)))delete out.supervisorId;
   if(out.reflect!=null){const r=cleanReflect(out.reflect);if(r)out.reflect=r;else delete out.reflect;}
+  if(out.approval!=null){const a=cleanApproval(out.approval);if(a)out.approval=a;else delete out.approval;}   // B37
   return out;
 }
 // Settings from a backup file: each key must have the type and range the app itself writes
@@ -5338,6 +5516,8 @@ const ACTIONS={
   toggleChip:el=>toggleChip(el),
   obNext:el=>obNext(+el.dataset.arg), obFinish:()=>obFinish(),
   closeQuickModal:()=>closeQuickModal(), saveQuickDrive:()=>saveQuickDrive(),
+  // parent view (B37): approve one drive or every drive waiting
+  parentApprove:el=>parentApprove([el.dataset.arg]), parentApproveAll:()=>parentApproveAll(),
   selectQaDur:el=>selectQaDur(el), selectQaDN:el=>selectQaDN(el.dataset.arg), qaAutoDN:()=>qaAutoDN(),
   // rendered views. Zero-argument functions are wrapped so they never receive the element.
   // sync (settings)

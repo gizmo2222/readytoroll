@@ -109,7 +109,10 @@ test('every put and delete carries a write key made apart from the code, id and 
   const parent = await withParent(page);
   page.on('dialog', d => d.accept());
   await page.evaluate(() => clearAllData());
-  const puts = sync.calls.filter(c => c.body.action === 'put'), dels = sync.calls.filter(c => c.body.action === 'delete');
+  const apprId = await page.evaluate(async k => (await approvalKeys(k)).id, parent.key);   // B37: the link's approvals blob goes too
+  const allDels = sync.calls.filter(c => c.body.action === 'delete');
+  expect(allDels.map(c => c.body.id)).toContain(apprId);
+  const puts = sync.calls.filter(c => c.body.action === 'put'), dels = allDels.filter(c => c.body.id !== apprId);
   expect(dels.length).toBe(2);
   for (const c of [...puts, ...dels]) expect(c.key).toMatch(/^[0-9a-f]{64}$/);
   for (const c of sync.calls.filter(c => c.body.action === 'get')) expect(c.key).toBeNull();
