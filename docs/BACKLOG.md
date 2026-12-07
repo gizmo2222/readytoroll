@@ -61,7 +61,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B34 | Post-drive reflection, a parent-teen agreement and lesson plans (encrypted blob only) | R15 | M | 1 | done 2026-12-06 (bf1ae92, merge d433d6a): see Done |
 | B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | done 2026-12-06 (e685508, merge 69e37cb): see Done |
 | B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | done 2026-12-06 |
-| B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo (step 1, the design, done 2026-12-06: see Designs taken; next is step 2, the parent-view approve buttons) |
+| B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | done 2026-12-06 (c550812, merge 1c82e6c): see Done |
 
 ## Done
 
@@ -191,6 +191,13 @@ old keys, others store `key~id`, always through `sk()`; `#profiles-card` in Sett
 `#profile-chip` in the header with 2+ drivers; switching flushes a pending push and reloads. Each profile's own `rtr_settings` gives it its own
 sync code, write key and parent link; `connectSyncCode` refuses another profile's code. Tests in `tests/profiles.spec.js`. 446 passed, 1 skipped.
 Playwright 1.65 wants chromium-headless-shell 1254; `F:\tools\ms-playwright` had only 1255, so `npx playwright install chromium` was run.
+**B37 (2026-12-06, c550812/merge 1c82e6c).** Steps 2 and 3 as designed, no server change. Parent view: `#parent-drives` with Approve per recent
+drive, Re-approve after an edit, Approve all (confirm); each approve reads the blob again, merges and puts with the link-derived write key. Teen:
+`syncApprovalsNow` after a good pull copies approvals to `s.approval` and puts back what the blob lacks (seeds a new link); history and `#d-approval`
+badges; revoke and Clear all delete the old approvals blob; `mergeSyncData` keeps the newest approval per drive; import cleans `approval`.
+Known limit (as designed): the teen holds `k` too, so an approval attests the link holder. A revoked link's holder can re-create its old approvals
+blob (nobody reads it; it expires with the TTL). Tests in `tests/approvals.spec.js`. 452 passed, 1 skipped; the known `sync-import` two-device flake
+(and two other load-only timeouts) showed once each across three full runs and passed on repeat.
 
 ## Designs taken without asking (Nick's standing instruction, 2026-12-06)
 
