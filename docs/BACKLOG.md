@@ -190,7 +190,7 @@ by `stopDrive`; `#coach-note` on home, `#d-coach` in detail; Undo restores, `pru
 old keys, others store `key~id`, always through `sk()`; `#profiles-card` in Settings (add, switch, remove with a warning naming the sync code),
 `#profile-chip` in the header with 2+ drivers; switching flushes a pending push and reloads. Each profile's own `rtr_settings` gives it its own
 sync code, write key and parent link; `connectSyncCode` refuses another profile's code. Tests in `tests/profiles.spec.js`. 446 passed, 1 skipped.
-Playwright 1.65 wants chromium-headless-shell 1254; `F:	ools\ms-playwright` had only 1255, so `npx playwright install chromium` was run.
+Playwright 1.65 wants chromium-headless-shell 1254; `F:\tools\ms-playwright` had only 1255, so `npx playwright install chromium` was run.
 
 ## Designs taken without asking (Nick's standing instruction, 2026-12-06)
 
