@@ -169,3 +169,39 @@ test('Settings shows the state form button only for a state with a form, and it 
   await page.evaluate(() => { settings.state = 'NV'; renderSettings(); });
   await expect(page.locator('#print-form-btn')).toHaveCount(0);
 });
+
+test('Colorado form prints DR 2324 sheets of 13 drives with page totals, grand totals and one signature', async ({ page }) => {
+  const drives = Array.from({ length: 15 }, (_, i) => sess({ id: 'co' + i, startTime: new Date(Date.UTC(2026, 8, 1 + i, 19)).toISOString(),
+    duration: 60, nightSrc: 'manual', nightMin: i < 2 ? 20 : 0, isNight: i < 2, notes: i === 0 ? 'Parking <b>lot</b>' : '' }));
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'CO', driverName: 'Rae', priorTotal: 4, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>DR 2324', 'Drive Time Log Sheet', 'Permit number', "Verifier's initials", 'Log sheet 1 of 2', 'Log sheet 2 of 2',
+    'Colorado accepts only its own Drive Time Log Sheet', 'must be at least 50 hours', 'must be at least 10 hours',
+    'I certify that the above total hours of driving experience is true and accurate', 'DR2324_2022.pdf', 'It is not the official form'])
+    expect(html).toContain(s);
+  const sheets = html.split('<table class="form-table co-sheet">').slice(1);
+  expect(sheets).toHaveLength(2);
+  const rowsOf = t => t.split('<tbody>')[1].split('</tbody>')[0].split('</tr>').filter(r => r.includes('<td')).map(r => [...r.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(m => m[1]));
+  const first = rowsOf(sheets[0]);
+  expect(first).toHaveLength(13);
+  expect(first[0].slice(0, 4)).toEqual(['09/01/2026', '', '1 h 0 m', '0 h 20 m']);
+  expect(sheets[0]).toContain('Parking &lt;b&gt;lot&lt;/b&gt;');
+  expect(rowsOf(sheets[1])).toHaveLength(2);
+  expect(sheets[0]).toMatch(/Totals for this page<\/strong><\/td><td class="num">13 h 0 m<\/td><td class="num">0 h 40 m/);
+  expect(sheets[1]).toMatch(/Totals for this page<\/strong><\/td><td class="num">2 h 0 m<\/td><td class="num">0 h 0 m/);
+  expect(html).toContain('<td class="num" id="co-grand">15 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="co-grand-night">0 h 40 m</td>');
+  expect(html).toContain('4.0 h (1.0 at night) were logged before ReadyToRoll');
+  expect(html.split('class="page-break"')).toHaveLength(2);   // only the second sheet starts a new page
+  expect(html.split('Signature</div>')).toHaveLength(2);
+});
+
+test('Colorado form with no drives prints one empty sheet and no prior-hours line', async ({ page }) => {
+  await openApp(page, { settings: { state: 'CO' }, sessions: [] });
+  const html = await printForm(page);
+  expect(html).toContain('Log sheet 1 of 1');
+  expect(html).toContain('<td class="num" id="co-grand">0 h 0 m</td>');
+  expect(html).not.toContain('co-prior');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print DR 2324');
+});
