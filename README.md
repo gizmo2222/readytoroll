@@ -37,7 +37,7 @@ A single-file progressive web app for logging supervised driving hours toward a 
 ### Cloud Sync & Parent View
 - **☁️ Cloud Sync** — creates a 12-character sync code (like `ABCD-EFGH-JKMN`); drives automatically back up after every change (4-second debounce). Everything is **encrypted on the device** before upload — the server can't read it.
 - **Multi-device** — enter your sync code on a second device to stay in sync (full drives, routes included)
-- **📤 Parent View Link** — share a read-only link so a parent can see live progress, recent drives, and milestones. The parent copy is a separate, encrypted **summary**: hours, miles, day/night, tags and weather type — never routes, addresses, supervisor details or notes. Revoking a link deletes it.
+- **📤 Parent View Link** — share a read-only link so a parent can see live progress, recent drives, and milestones. The parent copy is a separate, encrypted **summary**: hours, miles, day/night, tags and weather type — never routes, addresses, supervisor details or notes. Revoking a link deletes it. The parent can also **approve each drive** from the link; approvals are sealed in their own blob with keys made from the link key, the teen sees a "Parent approved" badge (or "Edited since approval" if the drive's hours changed), and approvals carry over to a new link. The link can write nothing else.
 
 ### Export & Backup
 - **Export JSON** — full backup of all drives and settings; importable on any device
@@ -114,7 +114,7 @@ How the encryption works (all in the browser, with WebCrypto):
 
 The server keeps the SHA-256 of a blob's write key next to it (`{id}.key`) from its first keyed `put`, and from then on refuses a `put` or `delete` without the same key (403). So a storage ID alone, such as the parent token in a shared link, can read a blob but not change or remove it. A new blob must come with a key. Links made before write keys (`?parent=…#k=…`) still open.
 
-The sync code is generated on the device, so the server never sees it, and the file names on the server reveal nothing about it. Each sync blob holds the full drives and the parent link details (so every device can keep the parent summary up to date); each parent blob holds only the summary.
+The sync code is generated on the device, so the server never sees it, and the file names on the server reveal nothing about it. Each sync blob holds the full drives and the parent link details (so every device can keep the parent summary up to date); each parent blob holds only the summary. A third blob holds the parent's drive approvals: its ID, write key and AES key all come from the link key (HMAC and HKDF), so the server cannot tie it to the parent token, and the link's write key opens no other blob. An approval is an attestation by whoever holds the link, and the teen's devices hold it too.
 
 **If the sync code is lost, the cloud copy can't be recovered** — there's no reset, by design. Each device keeps its own full copy, and **Export → JSON** is the backup.
 
@@ -181,6 +181,7 @@ npx playwright test --headed
 | `tests/milestones.spec.js` | Streaks, milestones, inclement weather, parent view |
 | `tests/importexport.spec.js` | JSON/CSV export and import, secrets kept out |
 | `tests/sync.spec.js` | No plaintext on the wire, parent allow-list, two-device merges |
+| `tests/approvals.spec.js` | Parent approvals: sealed derived blob, no other writes, badges, edits, revoke carry-over |
 | `tests/drive-lifecycle.spec.js` | Start/stop races, GPS errors, geocode after save |
 | `tests/entry.spec.js` | Manual and quick-add validation |
 | `tests/sanitize.spec.js` | Escaping of rendered fields, import sanitising |

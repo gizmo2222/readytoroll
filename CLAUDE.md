@@ -21,6 +21,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 `rtr_active` (checkpoint of the in-progress drive, device-only: never synced, exported or in `parentSummary`; removed on stop, discard and clear all),
 `rtr_coaching` (B35, device-only smoothness counts `{[sessionId]:{brakes,starts,at}}`, written only while `settings.coaching` is on: never on the session, synced, exported or in `parentSummary`; removed with its drive, by undo-aware delete, by `pruneCoaching` when sync or import drops the drive, and on clear all).
 `rtr_settings.priorTotal`/`priorNight` hold hours logged before the app (B18): per device like `customTotal`, not in the teen sync blob; `parentSummary` sends them as `prior:{total,night}` only.
+B37: a session may carry `approval:{h,at}` copied from the parent link's approvals blob (synced and exported, never in `parentSummary`; the newest `at` wins in a merge).
 B34: a session may carry `reflect:{mood:1-3,well,work}` (synced and exported with the drive); `rtr_settings.agreement` (the driving agreement) rides in the sealed blob beside `supervisors` and exports; `rtr_settings.reflectSkip` is device-only. None of them is in `parentSummary`.
 (tombstones `[{id,at}]`; older builds stored plain id strings). Old `dl_*` keys are migrated once at load.
 B36 teen profiles: `rtr_profiles` `{active,list:[{id,name}]}` (device-only: never synced, exported or in `parentSummary`; written only once a second driver is added). Profile `main` keeps the keys above; any other profile stores each of them as `key~id`. Always read and write through `sk(key)`. Each profile has its own `rtr_settings`, so its own sync code, write key and parent link; `connectSyncCode` refuses a code another profile on the phone uses. Switching reloads the page.
@@ -44,7 +45,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (447 tests; under a minute; it starts its own server on port 4173).
+Run the suite (453 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -126,6 +127,7 @@ open the range you need.
 | Supervisors (B5) | `// SUPERVISORS` banner, before Quick add | `settings.supervisors=[{id,name,license,updatedAt,removed?}]` (synced in the sealed blob, never in `parentSummary`), `liveSupervisors`/`supById`, `addSupervisor`/`updateSupervisor`/`removeSupervisor` (tombstone), `supervisorFor` (manual auto-add), `supFields`, `rememberSupervisor` (`settings.lastSupervisorId`), `cleanSupervisors`/`mergeSupervisors` (newer `updatedAt` wins; sync and import), `supChipsHTML` (quick add and drive idle `#drive-sup`), `supervisorCardInner` (`#sup-card` in settings), `fillManualSupPicker`/`pickManualSupervisor` |
 | Reflection, agreement, lessons (B34) | `// REFLECTION, AGREEMENT, LESSONS (B34)` banner, after Supervisors | `cleanReflect`, `reflectTarget` (newest drive ended under 12 h ago, not reflected or skipped), `reflectCardHTML` (`#reflect-card` on home; draft in `reflectDraft`), `detailReflectHTML` (read back by `saveNotes`); `AGREEMENT_RULES`, `cleanAgreement`/`mergeAgreement` (newer `updatedAt` wins; sync and import), `setAgreement` (an edit clears `signedAt`), `agreementCardInner` (`#agreement-card` in settings); `LESSONS` (8 steps of `SKILLS` ids), `lessonsCardHTML` (`#lessons-card` in the Skills view, progress from `skillsData`) |
 | Quick add | 1687–1753 | `openQuickModal` 1689, `selectQaDur`/`selectQaDN` 1710–1720, `qaAutoDN` (B22: Day/Night from the sun over the backdated interval until tapped), `saveQuickDrive` 1730 |
+| Parent approvals (B37) | `// PARENT APPROVALS (B37)` banner, before the parent view | Approvals blob from the link key `k` only: `approvalKeys` (id = HMAC(k, `readytoroll/approvals/v1/id`), write key from HKDF `…/write`, AES from `…/seal`), `getApprovals` (404 or unopenable = empty)/`putApprovals`/`deleteApprovals`, `cleanApprovals` (ids, 16-hex `h`, `at` not over a day ahead, max 2000), `sha256Hex` (sync) and `approvalHash` (`id|startTime|duration|isNight|nightMin`, first 16 hex), `newerApproval`; teen: `syncApprovalsNow` (after a good `pullSync`, and from `createParentLink` to seed a new link; copies onto `s.approval`, puts back what the blob lacks), `approvalBadgeHTML` (history), `detailApprovalHTML` (`#d-approval`); parent: `parentAppr`, `parentDrivesHTML` (`#parent-drives`), `parentApprove`/`parentApproveAll`. Revoke and Clear all delete the old approvals blob; `mergeSyncData` keeps the newest approval per drive |
 | Parent read-only view | 1754–1844 | `computeEarnedMilestones` 1756, `initParentView` 1764 |
 | Records, badges, milestones, confetti | 1845–1997 | `getPersonalRecords` 1847, `updateSkillsBadge` 1878, `checkMilestones` 1889, confetti IIFE 1909–1984 (`launchConfetti` 1967), `milestonesHTML` 1985 |
 | Weekly chart and navigation | 1998–2084 | `weeklyChartHTML` 2000, `navigate` 2050, swipe handlers 2072 |
@@ -172,6 +174,7 @@ open the range you need.
 | `tests/theme-art.spec.js` | | B32: retro header colours at 4.5:1, neon glow, swatch ring and hairline (Dark on midnight), slider thumb ring |
 | `tests/profiles.spec.js` | | B36: one driver writes no registry, add/switch/rename/remove, keys per profile, sync codes and write keys per profile, refused shared code, pending push flushed on switch, Clear all per driver, self-heal, names never on the wire or in exports |
 | `tests/coaching.spec.js` | | B35: off by default, hard brake/start counting (accuracy, gaps, one event per run), home line and detail with braking tips, Settings toggle, never on the wire/sealed blob/parent summary/exports, delete with undo, sync removal, Clear all, short drive |
+| `tests/approvals.spec.js` | | B37: `sha256Hex` against WebCrypto, parent approve one/all on a derived sealed blob, link's write key refused on the summary and sync blobs, allow-list unchanged, teen badges, edited since approval, re-approve, revoke carry-over and old blob deleted, Clear all, blob entries checked, import/export/merge |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
 | `tests/settings.spec.js` | 273 | Settings form, theme/accent/font/car setters, contrast inks, clear all |
 | `tests/detail.spec.js` | 290 | Detail modal, elevation/speed SVGs, replay, share card, notes, delete |
