@@ -60,8 +60,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B33 | Re-judge the 38 risky phase 5 clean-ups after the v1 removal (several are now moot, for example B-8 and B-15 `parentToken`), apply the safe ones with tests | phase 5 risky | M | 1 | done 2026-12-06 (96d5393, merge b1c3d91): re-judged list under the risky table in docs/overhaul-findings.md. Applied A-9, B-14 (dot colour test), D-10 (share font test); confirmed fixed B-1/H-11, B-8, B-9, B-13, B-15, E-11, E-13, F-6, F-13, F-14, G-14; stale mutants sync-lifecycle-8/-12 removed; the rest left with reasons |
 | B34 | Post-drive reflection, a parent-teen agreement and lesson plans (encrypted blob only) | R15 | M | 1 | done 2026-12-06 (bf1ae92, merge d433d6a): see Done |
 | B35 | Opt-in smoothness coaching on the device (hard braking from GPS speed), never sent, never in the parent view | R16 | M | 1 | done 2026-12-06 (e685508, merge 69e37cb): see Done |
-| B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | todo |
-| B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo |
+| B36 | Several teen profiles on one device, separate keys per profile | R12 | L | 1 | done 2026-12-06 |
+| B37 | Parent approval of each drive through the parent link (needs a write path from the read-only parent view) | R17 | L | 1 | todo (step 1, the design, done 2026-12-06: see Designs taken; next is step 2, the parent-view approve buttons) |
 
 ## Done
 
@@ -186,8 +186,30 @@ beside `supervisors`, `#agreement-card`; any edit clears `signedAt`); `LESSONS` 
 **B35 (2026-12-06, e685508/merge 69e37cb).** `settings.coaching` (device-only, `#coach-card`); `coachFix` in `onPosition`
 before the 5 m filter, one event per run of hard fixes; live counts on `activeSession.coach`, saved to device-only `rtr_coaching`
 by `stopDrive`; `#coach-note` on home, `#d-coach` in detail; Undo restores, `pruneCoaching` and Clear all remove. 433 passed, 1 skipped.
+**B36 (2026-12-06, 48e8edf/merge 21f2012).** All three steps in one change. `rtr_profiles` `{active,list}` (device-only); profile `main` keeps the
+old keys, others store `key~id`, always through `sk()`; `#profiles-card` in Settings (add, switch, remove with a warning naming the sync code),
+`#profile-chip` in the header with 2+ drivers; switching flushes a pending push and reloads. Each profile's own `rtr_settings` gives it its own
+sync code, write key and parent link; `connectSyncCode` refuses another profile's code. Tests in `tests/profiles.spec.js`. 446 passed, 1 skipped.
+Playwright 1.65 wants chromium-headless-shell 1254; F:	ools\ms-playwright had only 1255, so `npx playwright install chromium` was run.
 
 ## Designs taken without asking (Nick's standing instruction, 2026-12-06)
+
+**B36 Teen profiles.** Recommended and taken: no data moves. The first profile keeps the original keys, so a phone with one driver never
+changes and no migration can lose data; extra profiles suffix every key with `~id`. Switching reloads the page rather than swapping state
+in memory, so sync keys, timers and the live drive can never cross profiles. Sync needs no new code path: sync settings live in each
+profile's `rtr_settings`, so a profile seals with keys only its own code derives. Profile names stay on the phone. Clear all clears one driver.
+
+**B37 Parent approval (step 1, design).** Taken: no server change. Everything derives from the link's `k` (the parent key, which lives only in
+the URL fragment and on the teen's devices, never on the server): approvals blob id = HMAC-SHA256(k, `readytoroll/approvals/v1/id`) as 64 hex
+(the server cannot link it to the parent token); write key = HMAC(HKDF(k, `…/write`), id) as `X-Write-Key`, claimed on the first put as
+today; seal key = HKDF(k, `…/seal`) AES-GCM. Blob `{v:1,approvals:{[driveId]:{h,at}}}`, at most 2000 entries, where `h` is the first 16 hex
+of SHA-256 of `id|startTime|duration|isNight|nightMin` (fields already in `parentSummary`), so an edited drive shows "edited since approval".
+`parentSummary` is unchanged: the parent view reads its own approvals blob. Step 2: parent view gets Approve per recent drive and Approve all
+(GET 404 = empty, merge, PUT; every field checked on read). Step 3: the teen's `pullSync` reads the blob when `settings.parent` is set and copies
+matches onto the drive as `s.approval={at,h}` (synced and exported, so approvals survive a revoke); a badge in history and detail;
+`createParentLink` seeds the new link's blob from `s.approval`, and revoke and Clear all delete the old approvals blob. Known limit: the teen
+also holds `k`, so an approval is an attestation by whoever holds the link, not a signature the teen cannot forge; a parent-held key pair
+would still rest on trust-on-first-use on a device the teen controls. Neither E2E nor the allow-list changes, so no needs-decision.
 
 **B34 Reflection, agreement, lesson plans.** (a) Reflection: an optional `reflect:{mood:1-3,well,work}` on a session
 (texts capped at 280), so it rides in the sealed sync blob and exports with the drive; `cleanImportedSession` checks it;
