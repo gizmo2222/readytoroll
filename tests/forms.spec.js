@@ -412,3 +412,53 @@ test('Nebraska form prints the 50-hour certification and a supporting log with d
   await page.evaluate(() => navigate('settings'));
   await expect(page.locator('#print-form-btn')).toHaveText('Print NE 50-hour certification');
 });
+
+test('Wisconsin form prints HS-303 with environment, skills, weather, day and night time, mentor QI for lessons and sub-totals', async ({ page }) => {
+  const drives = [
+    sess({ id: 'w1', startTime: '2026-10-05T14:00:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, tags: ['city', 'highway'], notes: 'Merging <b>on</b>', weather: { code: 2, temp: 50 } }),
+    sess({ id: 'w2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true, tags: ['rural', 'rain', 'lesson'] }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'WI', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>HS-303', 'Supervised Driving Log', 'Wisconsin Department of Transportation', 'at least 50 hours',
+    'may count as 2 hours, for at most 5 instructor hours', 'PD = parent designee', 'Copy 1, page 1', 'Copy 1, page 2', 'Mentor initials',
+    'hs303.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;', '1 drive has no notes'])
+    expect(html).toContain(s);
+  const pages = html.split('<table class="form-table wi-log">').slice(1);
+  expect(pages).toHaveLength(2);
+  expect(tbodyRows(pages[0])).toEqual([
+    ['10/05/2026 7:00 AM', 'City, Highway', 'Merging &lt;b&gt;on&lt;/b&gt;', 'Partly cloudy', '', '1 h 15 m', '0 h 0 m', '', ''],
+    ['10/06/2026 4:00 PM', 'Rural', '', 'Rain', '', '0 h 15 m', '0 h 45 m', 'QI', ''],
+  ]);
+  expect(tbodyRows(pages[1])).toEqual([]);
+  expect(pages[1]).toContain('<td class="num">1 h 30 m</td><td class="num">0 h 45 m</td>');
+  expect(pages[1]).toContain('<td colspan="2" class="num">2 h 15 m</td>');
+  expect(html).toContain('<td class="num" id="wi-total">2 h 15 m</td>');
+  expect(html).toContain('<td class="num" id="wi-night">0 h 45 m</td>');
+  expect(html).toContain('<td class="num" id="wi-qi">1 h 0 m</td>');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print HS-303');
+});
+
+test('Wisconsin form puts 16 lines on page 1 and 12 on page 2, sub-totals per copy, and always ends a copy on page 2', async ({ page }) => {
+  const drives = Array.from({ length: 30 }, (_, i) => sess({ id: 'x' + i, startTime: new Date(Date.UTC(2026, 6, 1 + i, 15)).toISOString(),
+    duration: 10, nightSrc: 'manual', nightMin: 0, notes: 'd' + i }));
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'WI' }, sessions: drives });
+  const html = await printForm(page);
+  const pages = html.split('<table class="form-table wi-log">').slice(1);
+  expect(pages.map(p => tbodyRows(p).length)).toEqual([16, 12, 2, 0]);
+  expect(tbodyRows(pages[1])[11][2]).toBe('d27');
+  expect(pages[1]).toContain('<td colspan="2" class="num">4 h 40 m</td>');
+  expect(pages[3]).toContain('<td colspan="2" class="num">0 h 20 m</td>');
+  expect(html).toContain('<td class="num" id="wi-total">5 h 0 m</td>');
+  expect(html).not.toContain('wi-qi');
+  expect(html).not.toContain('wi-skills');
+});
+
+test('Wisconsin form with no drives prints one empty copy and zero totals', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'WI' }, sessions: [] });
+  const html = await printForm(page);
+  expect(html.split('<table class="form-table wi-log">').length).toBe(3);
+  expect(html).toContain('<td class="num" id="wi-total">0 h 0 m</td>');
+});
