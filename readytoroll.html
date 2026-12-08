@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i8ULkPGFRehg41J70kyf1cF3wyVqoOk9ZUJLILlq49s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wYxXOs6Xfk0/t+Q9lEijjEhB1b6x9kncuBUvbk4of2s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -899,7 +899,7 @@ const STATE_REQS = {
   "ME":{name:"Maine",total:70,night:10,handbookUrl:"https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/motoristhandbook.pdf"},
   "MD":{name:"Maryland",total:60,night:10,handbookUrl:"https://mva.maryland.gov/Documents/DL-002.pdf"},
   "MA":{name:"Massachusetts",total:40,night:0,note:"No night-hour requirement; total reduces to 30 hrs with an approved closed-course skills program",handbookUrl:"https://www.mass.gov/doc/english-drivers-manual/download"},
-  "MI":{name:"Michigan",total:50,night:10,checkpoints:[{total:30,night:2,label:"Before Segment 2"},{total:50,night:10,label:"Before the road test"}],handbookUrl:"https://www.michigan.gov/sos/resources/forms/what-every-driver-must-know"},
+  "MI":{name:"Michigan",total:50,night:10,nightOffsetMin:30,note:"Night hours start 30 minutes after sunset and end 30 minutes before sunrise",checkpoints:[{total:30,night:2,label:"Before Segment 2"},{total:50,night:10,label:"Before the road test"}],handbookUrl:"https://www.michigan.gov/sos/resources/forms/what-every-driver-must-know"},
   "MN":{name:"Minnesota",total:50,night:15,note:"Reduces to 40 hrs if parent completes state-approved awareness course",handbookUrl:"https://assets.dps.mn.gov/files/dvs/dvs-class-d-drivers-manual-english.pdf"},
   "MS":{name:"Mississippi",total:50,night:0,note:"Certified by parent affidavit; no specific night hour requirement",handbookUrl:"https://www.driverservicebureau.dps.ms.gov/sites/default/files/2025-02/1.15.2025%20Revised%20MDPS%20Driver's%20Manual.pdf"},
   "MO":{name:"Missouri",total:40,night:10,handbookUrl:"https://dor.mo.gov/forms/Driver%20Guide.pdf"},
@@ -5089,6 +5089,24 @@ function wiPagesHTML(rows){
   <tr><td colspan="5"><strong>Total hours</strong> (day + night)</td><td colspan="2" class="num">${fmtHM(t.total)}</td><td colspan="2"></td></tr></tfoot>`:''}</table>`;
   }).join('');
 }
+// Michigan Supervised Driving Log (B41): three log pages of 29, 36 and 15 lines with Subtotals 1-3, then
+// attached pages of 36. The Segment 2 block shows the hours as of the drive that reached 30 h with 2 at night;
+// the Driving Skills Test block the grand totals. Lesson numbers and the supervisor's initials print blank.
+const MI_PAGES=[29,36,15],MI_EXTRA=36;
+const MI_LESSONS=['Before you start the engine (1)','Moving, steering and stopping (1)','How close are you? (1)','Backing up (1)','Driving on a quiet street (5)','Looking ahead (5)',
+  'Turning around (1)','Parking (3)','Multi-lane roads (10)','City driving (10)','Freeway driving (10)','Roundabouts (2)','Winter driving (as much as possible)'];
+function miTable(rows,title,sub,cls){
+  const t=formSum(rows),body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td></td><td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td><td>${wiWeather(r.s)}</td><td></td><td>${esc((r.s.notes||'').substring(0,60))}</td></tr>`).join('');
+  return`<h2 class="page-break">${title}</h2>
+  <table class="form-table ${cls}"><thead><tr><th>Date</th><th>Lesson no.</th><th>Day hours</th><th>Night hours</th><th>Weather conditions</th><th>Supervisor's initials</th><th>Notes</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="2"><strong>${sub}</strong> day/night hours</td><td class="num">${fmtHM(t.day)}</td><td class="num">${fmtHM(t.night)}</td><td colspan="3"></td></tr></tfoot></table>`;
+}
+function miSegment2(rows){
+  let day=0,night=0;
+  for(const r of rows){day+=r.day;night+=r.night;if(day+night>=1800&&night>=120)return{day,night,at:r.s.startTime};}
+  return{day,night,at:null};
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5360,6 +5378,48 @@ const FORMS={
   <tr><td><strong>Total hours, day + night</strong> (at least 50)</td><td class="num" id="wi-total">${fmtHM(t.total)}</td></tr>
   ${qi?`<tr><td>Of which with a qualified instructor (QI)</td><td class="num" id="wi-qi">${fmtHM(qi)}</td></tr>`:''}
   </tbody></table>`;
+    }},
+  MI:{code:'Michigan Supervised Driving Log',rev:'08/2019',button:'Print MI driving log',title:'Michigan Supervised Driving Log',
+    url:'https://www.michigan.gov/documents/sos/Michigan_supervised_driving_log_572744_7.pdf',
+    render(f){
+      const rows=formDrives(),p=priorOf(settings),pages=[],extra=[];
+      let i=0;MI_PAGES.forEach(n=>{pages.push(rows.slice(i,i+n));i+=n;});
+      for(;i<rows.length;i+=MI_EXTRA)extra.push(rows.slice(i,i+MI_EXTRA));
+      const s12=formSum(pages[0].concat(pages[1])),g=formSum(rows),seg=miSegment2(rows);
+      return`<h1>${esc(f.title)}</h1>
+  <p>Parents or guardians make certain that their teen has completed at least 50 hours of supervised driving, 10 of them at night, with a licensed parent or legal guardian, any licensed driver 21 or older the parent or guardian designates, or a teen certified driver education provider.</p>
+  <p>Show the log to the Segment 2 driver education instructor with at least 30 hours (2 of them at night) before the course starts, and again to the Driver Testing Examiner with at least 50 hours (10 at night) before the Driving Skills Test.</p>
+  <div class="ff-grid">${formField('Name of new driver',settings.driverName)}</div>
+  <h2>Lessons (recommended practice hours)</h2>
+  <ol class="mi-lessons">${MI_LESSONS.map(l=>`<li>${l}</li>`).join('')}</ol>
+  <p>Nighttime hours: driving time from 30 minutes after sunset to 30 minutes before sunrise.</p>
+  ${missingNotesNote(rows).replace('id="vt-skills"','id="mi-notes"').replace(/their skills practiced boxes are|its skills practiced box is/,'the notes are')}
+  ${miTable(pages[0],'Log page 1','Subtotal 1','mi-log')}
+  ${miTable(pages[1],'Log page 2','Subtotal 2','mi-log')}
+  <table class="form-table"><tbody>
+  <tr><td>Subtotal 1 &amp; 2 daytime hours</td><td class="num" id="mi-s12-day">${fmtHM(s12.day)}</td></tr>
+  <tr><td>Subtotal 1 &amp; 2 nighttime hours</td><td class="num" id="mi-s12-night">${fmtHM(s12.night)}</td></tr>
+  </tbody></table>
+  ${miTable(pages[2],'Log page 3','Subtotal 3','mi-log')}
+  ${extra.map((sh,k)=>miTable(sh,`Additional page ${k+1}`,'Subtotal','mi-extra')).join('')}
+  ${p.total>0?`<p class="form-warn" id="mi-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log before signing.</p>`:''}
+  <div class="ff-grid">${formField("Teen driver's name",settings.driverName)}${formField("Level 1 learner's license number")}</div>
+  <h2>Segment 2 Driver Education</h2>
+  <p>Under Section 39 [MCL 256.659] of the Driver Education Provider and Instructor Act, a student may take Segment 2 after completing Segment 1, holding a valid Level 1 license for at least 3 continuous months, and driving at least 30 hours on it, at least 2 of them at night, with a licensed parent or legal guardian or, with their permission, any licensed driver 21 or older.</p>
+  <p class="attest">The signature of the parent or legal guardian below signifies that the driver named above has completed the above requirements.</p>
+  <table class="form-table"><tbody>
+  <tr><td>Daytime hours completed (30 minimum)${seg.at?` as of ${fmtFormDate(seg.at)}`:''}</td><td class="num" id="mi-seg-day">${fmtHM(seg.day)}</td></tr>
+  <tr><td>Nighttime hours completed (2 minimum)</td><td class="num" id="mi-seg-night">${fmtHM(seg.night)}</td></tr>
+  </tbody></table>
+  <div class="sig"><div class="sig-line">Parent or legal guardian's signature</div><div class="sig-line">Date</div></div>
+  <h2>Driving Skills Test</h2>
+  <p>Under the Michigan Vehicle Code, PA 300 of 1949, a person may get Level 2 graduated licensing status with a parent or guardian's certification of at least 50 hours behind the wheel, at least 10 of them at night, with a licensed parent or legal guardian or, with their permission, any licensed driver 21 or older.</p>
+  <p class="attest">The signature of the parent or legal guardian below signifies that the driver named above has completed the above requirements.</p>
+  <table class="form-table"><tbody>
+  <tr><td>Grand total daytime hours (40 minimum)</td><td class="num" id="mi-day">${fmtHM(g.day)}</td></tr>
+  <tr><td>Grand total night hours (10 minimum)</td><td class="num" id="mi-night">${fmtHM(g.night)}</td></tr>
+  </tbody></table>
+  <div class="sig"><div class="sig-line">Parent or legal guardian's signature</div><div class="sig-line">Date</div></div>`;
     }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
@@ -5635,7 +5695,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
-  {date:'2026-12-08',asked:'Nebraska and Wisconsin forms',text:'Print the NE 50-hour certification with a supporting log, and the WI HS-303 supervised driving log.'},
+  {date:'2026-12-08',asked:'Nebraska, Wisconsin and Michigan forms',text:'Print the NE 50-hour certification, the WI HS-303 log and the Michigan supervised driving log. Michigan night now starts 30 minutes after sunset, as its log says.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
   {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},

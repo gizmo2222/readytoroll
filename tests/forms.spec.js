@@ -462,3 +462,51 @@ test('Wisconsin form with no drives prints one empty copy and zero totals', asyn
   expect(html.split('<table class="form-table wi-log">').length).toBe(3);
   expect(html).toContain('<td class="num" id="wi-total">0 h 0 m</td>');
 });
+
+test('Michigan form prints the lessons, log pages with subtotals, weather and notes, and the Segment 2 and skills test blocks', async ({ page }) => {
+  const drives = [
+    sess({ id: 'i1', startTime: '2026-10-05T14:00:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, notes: 'Parking <b>lot</b>', weather: { code: 61, temp: 40 } }),
+    sess({ id: 'i2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true, tags: ['snow'] }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'MI', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  expect(await page.evaluate(() => getReqs().nightOffsetMin)).toBe(30);
+  const html = await printForm(page);
+  for (const s of ['<title>Michigan Supervised Driving Log', 'Freeway driving (10)', 'Roundabouts (2)', '30 minutes after sunset',
+    'Segment 2 Driver Education', 'MCL 256.659', 'PA 300 of 1949', 'Grand total daytime hours (40 minimum)', 'Level 1 learner&#39;s license number',
+    'Subtotal 1', 'Subtotal 2', 'Subtotal 3', 'Michigan_supervised_driving_log_572744_7.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;', '1 drive has no notes, so the notes are'])
+    expect(html.replace(/'/g, '&#39;')).toContain(s.replace(/'/g, '&#39;'));
+  const pages = html.split('<table class="form-table mi-log">').slice(1);
+  expect(pages).toHaveLength(3);
+  expect(tbodyRows(pages[0])).toEqual([
+    ['10/05/2026', '', '1 h 15 m', '0 h 0 m', 'Light rain', '', 'Parking &lt;b&gt;lot&lt;/b&gt;'],
+    ['10/06/2026', '', '0 h 15 m', '0 h 45 m', 'Snow', '', ''],
+  ]);
+  expect(html).not.toContain('mi-extra');
+  expect(html).toContain('<td class="num" id="mi-s12-day">1 h 30 m</td>');
+  expect(html).toContain('<td class="num" id="mi-day">1 h 30 m</td>');
+  expect(html).toContain('<td class="num" id="mi-night">0 h 45 m</td>');
+  expect(html).toContain('<td class="num" id="mi-seg-day">1 h 30 m</td>');
+  expect(html).not.toContain('(30 minimum) as of');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print MI driving log');
+});
+
+test('Michigan form fills pages of 29, 36 and 15, then additional pages of 36, and dates the Segment 2 hours', async ({ page }) => {
+  const drives = Array.from({ length: 100 }, (_, i) => sess({ id: 'y' + i, startTime: new Date(Date.UTC(2026, 3, 1 + i, 15)).toISOString(),
+    duration: 30, nightSrc: 'manual', nightMin: i % 10 === 0 ? 30 : 0, notes: 'd' + i }));
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'MI' }, sessions: drives });
+  const html = await printForm(page);
+  const pages = html.split('<table class="form-table mi-log">').slice(1).map(tbodyRows);
+  expect(pages.map(p => p.length)).toEqual([29, 36, 15]);
+  expect(pages[2][14][6]).toBe('d79');
+  const extra = html.split('<table class="form-table mi-extra">').slice(1).map(tbodyRows);
+  expect(extra.map(p => p.length)).toEqual([20]);
+  expect(html).toContain('<td class="num" id="mi-s12-day">29 h 0 m</td>');
+  // 30 h is reached on the 60th drive (April 1 + 59 days = May 30); the 2 night hours (four night drives) came earlier
+  expect(html).toContain('(30 minimum) as of 05/30/2026');
+  expect(html).toContain('<td class="num" id="mi-seg-day">27 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="mi-seg-night">3 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="mi-night">5 h 0 m</td>');
+  expect(html).not.toContain('mi-notes');
+});
