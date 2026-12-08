@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Yr1E/Q3KHovxjX3gxcW11wfbzI32e78AQT3uWdgJSLw=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ywRbUZNw8hJ7LL/4nztae3fEsivq5aAPgth2mV20JeA=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -4007,7 +4007,8 @@ async function stopDrive({auto=false,endAt=null}={}){
   s.route=thinRoute(s.route);   // after the distance, which uses the raw fixes
   applyNightSplit(s);
   const coach=s.coach;   // device-only counts (B35): to rtr_coaching, never on the saved drive
-  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','backfillMin','coach','coachPrev','coachRun'])delete s[k];
+  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','coach','coachPrev','coachRun'])delete s[k];
+  if(!(s.backfillMin>0))delete s.backfillMin;   // kept when the start was moved back: the detail and prints show it (B44)
   // An accidental Start/Stop tap is not a drive: no history row, no streak, no milestone
   if(s.duration<1&&s.distance<0.05){
     toast('Drive too short to log');
@@ -4129,6 +4130,18 @@ function setFilter(f){historyFilter=f;keepUiState('#history-view',renderHistory)
 // ═══════════════════════════════════════════════════
 let currentDetailSession = null;
 
+// How a drive was recorded (B44): live GPS, live with the start moved back (backfillMin), a live timer with no
+// route, typed in (manual) or quick add. timesEdited marks a live drive whose times were changed in the edit form.
+function isHandEntered(s){return!!(s&&(s.manual||s.quick));}
+function recordedHow(s,short){
+  if(s.quick)return short?'Quick add':'Quick add, entered by hand';
+  if(s.manual)return short?'Manual':'Entered by hand';
+  let t=Array.isArray(s.route)&&s.route.length>1?(short?'GPS':'Live GPS'):(short?'Timer':'Live timer, no GPS route');
+  const b=Math.round(Number(s.backfillMin)||0);
+  if(b>0)t+=short?`, start −${b} min`:`, start moved back ${b} min`;
+  if(s.timesEdited)t+=short?', edited':', times edited by hand';
+  return t;
+}
 function showSessionDetail(id){
   const s=sessions.find(x=>x.id===id);
   if(!s)return;
@@ -4151,6 +4164,7 @@ function showSessionDetail(id){
       ${Number.isFinite(s.avgSpeed)&&s.avgSpeed>0?`<div class="detail-item"><div class="di-label">Avg Speed</div><div class="di-val">${s.avgSpeed.toFixed(0)} mph</div></div>`:''}
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
+      <div class="detail-item" id="d-recorded" style="grid-column:1/-1"><div class="di-label">Recorded</div><div class="di-val">${esc(recordedHow(s))}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
       ${coachDetailHTML(s)}
       ${detailApprovalHTML(s)}
@@ -4736,6 +4750,8 @@ function cleanImportedSession(s){
   if(out.supervisorId!=null&&!(typeof out.supervisorId==='string'&&SESSION_ID_RE.test(out.supervisorId)))delete out.supervisorId;
   if(out.reflect!=null){const r=cleanReflect(out.reflect);if(r)out.reflect=r;else delete out.reflect;}
   if(out.approval!=null){const a=cleanApproval(out.approval);if(a)out.approval=a;else delete out.approval;}   // B37
+  for(const k of ['manual','quick','timesEdited'])if(out[k]!=null&&out[k]!==true)delete out[k];   // B44
+  if(out.backfillMin!=null){const b=Math.round(Number(out.backfillMin));if(b>0&&b<=30)out.backfillMin=b;else delete out.backfillMin;}
   return out;
 }
 // Settings from a backup file: each key must have the type and range the app itself writes
@@ -5134,6 +5150,7 @@ function genericLogHTML(){
     <td>${(()=>{const {n,split}=nightSplit(s);return split?'Night '+fmtDur(n):(s.isNight?'Night':'Day');})()}</td>
     <td>${esc(s.supervisor||'')}</td>
     <td>${s.weather?esc(s.weather.temp)+'°F '+wxEmoji(s.weather.code):''}</td>
+    <td>${esc(recordedHow(s,true))}</td>
     <td>${esc((s.notes||'').substring(0,40))}</td>
   </tr>`).join('');
   const skillRows=SKILLS.map(sk=>{const sd=skillsData[sk.id];return`<tr><td>${sk.label}</td><td>${sk.cat}</td><td>${typeof sd?.status==='string'?esc(sd.status.replace('_',' ')):'not started'}</td><td>${sd?.lastPracticed?fmtDate(sd.lastPracticed):''}</td></tr>`;}).join('');
@@ -5142,7 +5159,7 @@ function genericLogHTML(){
   <p><strong>Total Hours:</strong> ${totals.totalHours.toFixed(1)} / ${reqs.total} required &nbsp;&nbsp; <strong>Night Hours:</strong> ${totals.nightHours.toFixed(1)} / ${reqs.night} required</p>
   ${totals.priorHours>0?`<p id="prior-line">Includes ${totals.priorHours.toFixed(1)} h (${totals.priorNight.toFixed(1)} at night) logged before ReadyToRoll, not listed below.</p>`:''}
   <h2>Session Log</h2>
-  <table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th><th>Distance</th><th>Day/Night</th><th>Supervisor</th><th>Weather</th><th>Notes</th></tr></thead>
+  <table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th><th>Distance</th><th>Day/Night</th><th>Supervisor</th><th>Weather</th><th>Recorded</th><th>Notes</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <h2>Skills Checklist</h2>
   <table><thead><tr><th>Skill</th><th>Category</th><th>Status</th><th>Last Practiced</th></tr></thead>
@@ -5167,7 +5184,8 @@ function certStats(){
   return{driver:settings.driverName||'',stateName:reqs.stateName,reqs,
     totalHours:totals.totalHours,nightHours:totals.nightHours,inclementHours:totals.inclementHours,
     drives:totals.sessions,miles:totals.distMi,first:sorted[0]?sorted[0].startTime:null,metAt,
-    skills:SKILLS.filter(s=>skillsData[s.id]?.status==='mastered').length};
+    skills:SKILLS.filter(s=>skillsData[s.id]?.status==='mastered').length,
+    driveHours:totals.driveHours,handHours:sessions.filter(s=>isHandEntered(s)&&!sessionCategory(s)).reduce((a,s)=>a+(Number(s.duration)||0),0)/60};
 }
 function certDate(iso){return iso?new Date(iso).toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'}):'';}
 function certRows(c){
@@ -5178,6 +5196,7 @@ function certRows(c){
     ['Drives',String(c.drives)],
     c.miles>0?['Miles',c.miles.toFixed(0)]:null,
     c.skills?['Skills mastered',c.skills+' of '+SKILLS.length]:null,
+    c.driveHours>0?['Entered by hand',c.handHours.toFixed(1)+' h ('+Math.round(100*Math.min(1,c.handHours/c.driveHours))+'% of drive hours)']:null,
   ].filter(Boolean);
 }
 function certificateHTML(){
@@ -5415,12 +5434,14 @@ function saveManualDrive(){
   if(editingSessionId){
     const idx=sessions.findIndex(x=>x.id===editingSessionId);
     const {supervisorId:_oldSup,...existing}=sessions[idx];
+    // A live drive whose times change by more than the form's minute rounding is marked edited (B44)
+    const moved=!isHandEntered(existing)&&(Math.abs(Date.parse(startTime)-Date.parse(existing.startTime))>90000||Math.abs(duration-(Number(existing.duration)||0))>1.5);
     const sl=existing.startLocation;
     const hadLocation=!!(sl&&(sl.city||sl.address));   // the field was prefilled, so empty now means clear
     const startLocation=location?{lat:sl?.lat??null,lng:sl?.lng??null,city:location,address:location}
       :hadLocation?(sl.lat!=null&&sl.lng!=null?{...sl,city:'',address:''}:null):sl;
     sessions[idx]=applyNightSplit({...existing,startTime,endTime,duration,supervisor,supervisorLicense,...supId,tags,
-      startLocation,timeUnknown:!startVal,
+      startLocation,timeUnknown:!startVal,...(moved?{timesEdited:true}:{}),
       notes,updatedAt:new Date().toISOString()},dnMode);
     toast('Drive updated');
   } else {
