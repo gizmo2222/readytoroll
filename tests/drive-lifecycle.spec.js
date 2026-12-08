@@ -268,7 +268,7 @@ test('forgotten start: the start moves back from the tap, never into the last sa
   expect(Date.parse(saved.startTime)).toBe(tap - 10 * 60000);
   expect(saved.duration).toBeGreaterThanOrEqual(15);
   expect(saved).not.toHaveProperty('tappedAt');
-  expect(saved).not.toHaveProperty('backfillMin');
+  expect(saved.backfillMin).toBe(10);   // kept for the detail and prints (B44)
 });
 
 test('a GPS gap is drawn as a gap: fixes more than 500 m apart start a new line segment', async ({ page }) => {
