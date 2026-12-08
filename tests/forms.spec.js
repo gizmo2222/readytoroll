@@ -390,3 +390,25 @@ test('Maine form with no drives prints one empty page and zero totals', async ({
   expect(html.split('<table class="form-table me-log">').length).toBe(2);
   expect(html).toContain('<td class="num" id="me-total">0 h 0 m</td>');
 });
+
+test('Nebraska form prints the 50-hour certification and a supporting log with day and sunset-to-sunrise time', async ({ page }) => {
+  const drives = [
+    sess({ id: 'e1', startTime: '2026-10-05T14:00:00.000Z', endTime: '2026-10-05T15:15:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'NE9' }),
+    sess({ id: 'e2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'NE', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>DMV 06-91/TSIE3', '50 Hour Certification', 'return this form to the examiner', 'Permit number',
+    'at least 10 hours between sunset and sunrise', 'at least twenty-one years of age', 'licensed driver 21 years of age or older',
+    'Supporting log', 'pop50hrcert.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html.split('<table class="form-table ne-log">')[1])).toEqual([
+    ['10/05/2026', '7:00 AM', '8:15 AM', 'Pat &lt;b&gt;Parent&lt;/b&gt;', 'NE9', '1 h 15 m', '0 h 0 m'],
+    ['10/06/2026', '4:00 PM', '5:00 PM', '', '', '0 h 15 m', '0 h 45 m'],
+  ]);
+  expect(html).toContain('<span id="ne-total">2 h 15 m</span>');
+  expect(html).toContain('<td class="num" id="ne-night">0 h 45 m</td>');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print NE 50-hour certification');
+});
