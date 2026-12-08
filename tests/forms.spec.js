@@ -510,3 +510,38 @@ test('Michigan form fills pages of 29, 36 and 15, then additional pages of 36, a
   expect(html).toContain('<td class="num" id="mi-night">5 h 0 m</td>');
   expect(html).not.toContain('mi-notes');
 });
+
+test('New York form prints the MV-262 certification, the driving school table and a supporting log after sunset', async ({ page }) => {
+  const drives = [
+    sess({ id: 'y1', startTime: '2026-10-05T14:00:00.000Z', endTime: '2026-10-05T15:15:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'NY9', tags: ['lesson'] }),
+    sess({ id: 'y2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'NY', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>MV-262', 'Certification of Supervised Driving', 'junior learner permit (class DJ or MJ)', 'Learner permit ID number',
+    'including 15 hours after sunset', 'at least 21 years of age', 'regional restrictions', 'felony or misdemeanor', 'Name of government facility',
+    'MV-1W', 'section 392 of the Vehicle and Traffic Law', 'Instructor certificate number', 'mv262.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html.split('<table class="form-table ny-school">')[1])).toHaveLength(9);
+  expect(html).toContain('<p class="form-warn" id="ny-lessons">1 h 15 m of your drives are tagged Pro lesson.');
+  expect(tbodyRows(html.split('<table class="form-table ny-log">')[1])).toEqual([
+    ['10/05/2026', '7:00 AM', '8:15 AM', 'Pat &lt;b&gt;Parent&lt;/b&gt;', 'NY9', '1 h 15 m', '0 h 0 m'],
+    ['10/06/2026', '4:00 PM', '5:00 PM', '', '', '0 h 15 m', '0 h 45 m'],
+  ]);
+  expect(html).toContain('<span id="ny-total">2 h 15 m</span>');
+  expect(html).toContain('<td class="num" id="ny-night">0 h 45 m</td>');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print MV-262');
+});
+
+test('New York form with no drives prints nine blank school rows, an empty log and no lesson or prior-hours line', async ({ page }) => {
+  await openApp(page, { settings: { state: 'NY', driverName: '' }, sessions: [] });
+  const html = await printForm(page);
+  expect(tbodyRows(html.split('<table class="form-table ny-school">')[1])).toHaveLength(9);
+  expect(tbodyRows(html.split('<table class="form-table ny-log">')[1])).toEqual([]);
+  expect(html).toContain('<span id="ny-total">0 h 0 m</span>');
+  expect(html).not.toContain('ny-lessons');
+  expect(html).not.toContain('ny-prior');
+  expect(html).toContain('<h2 class="page-break">Supporting log</h2>');
+});
