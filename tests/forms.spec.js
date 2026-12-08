@@ -342,3 +342,51 @@ test('Vermont form fills Column 1, 2 and 3 in order, then additional sheets of 2
   expect(html).toContain('<td class="num" id="vt-grand">10 h 0 m</td>');
   expect(html).not.toContain('vt-skills');
 });
+
+test('Maine form prints MVE-21 with date and time, hours, after-dark hours, supervisor and licence, totals and the certification', async ({ page }) => {
+  const drives = [
+    sess({ id: 'm1', startTime: '2026-10-05T14:00:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'ME123' }),
+    sess({ id: 'm2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true, supervisor: '', supervisorLicense: '' }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'ME', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>MVE-21', 'Driving Log', 'Bureau of Motor Vehicles', 'History number', 'at least 70 hours', 'after dark',
+    'hold your permit for 6 months', 'Copy 1, page 1', 'Supervising driver&#39;s name and age', 'step-parent, guardian or spouse',
+    'completed 70 hours of actual driving', 'Relationship', '29 State House Station, Augusta, ME 04333-0029', 'Class E crime',
+    'MVE-21%20Permittee%20Driving%20Log', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;', 'id="me-age"'])
+    expect(html.replace(/'/g, '&#39;')).toContain(s.replace(/'/g, '&#39;'));
+  expect(tbodyRows(html.split('<table class="form-table me-log">')[1])).toEqual([
+    ['10/05/2026 7:00 AM', '1 h 15 m', '0 h 0 m', 'Pat &lt;b&gt;Parent&lt;/b&gt;, age ____', 'ME123'],
+    ['10/06/2026 4:00 PM', '1 h 0 m', '0 h 45 m', '', ''],
+  ]);
+  expect(html).not.toContain('Copy 1, page 2');
+  expect(html).toContain('<td class="num" id="me-total">2 h 15 m</td>');
+  expect(html).toContain('<td class="num" id="me-night">0 h 45 m</td>');
+  expect(html).toContain('1 drive has no supervisor licence number');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print MVE-21');
+});
+
+test('Maine form puts 25 lines on page 1 and 24 on page 2, then starts another copy', async ({ page }) => {
+  const drives = Array.from({ length: 60 }, (_, i) => sess({ id: 'n' + i, startTime: new Date(Date.UTC(2026, 6, 1 + i, 15)).toISOString(),
+    duration: 10, nightSrc: 'manual', nightMin: 0, supervisor: 'Sam', supervisorLicense: 'L' + i }));
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'ME' }, sessions: drives });
+  const html = await printForm(page);
+  const pages = html.split('<table class="form-table me-log">').slice(1).map(tbodyRows);
+  expect(pages.map(p => p.length)).toEqual([25, 24, 11]);
+  expect(pages[0][0][4]).toBe('L0');
+  expect(pages[1][23][4]).toBe('L48');
+  expect(pages[2][10][4]).toBe('L59');
+  expect(html).toContain('Copy 2, page 1');
+  expect(html).toContain('<td class="num" id="me-total">10 h 0 m</td>');
+  expect(html).not.toContain('no supervisor licence number');
+  expect(html).not.toContain('id="me-prior"');
+});
+
+test('Maine form with no drives prints one empty page and zero totals', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'ME' }, sessions: [] });
+  const html = await printForm(page);
+  expect(html.split('<table class="form-table me-log">').length).toBe(2);
+  expect(html).toContain('<td class="num" id="me-total">0 h 0 m</td>');
+});
