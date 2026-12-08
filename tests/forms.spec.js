@@ -616,3 +616,38 @@ test('Kentucky form with no drives prints an empty day and night record with zer
   expect(html).toContain('<td class="num" id="ky-day-total">0 h 0 m</td>');
   expect(html).toContain('<strong id="ky-total">0 h 0 m</strong>');
 });
+
+test('Pennsylvania form prints DL-180C with the 65/10/5 certification, the notary block and a log with inclement weather', async ({ page }) => {
+  const drives = [
+    sess({ id: 'p1', startTime: '2026-10-05T14:00:00.000Z', endTime: '2026-10-05T15:15:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'PA9', weather: { temp: 50, code: 61 } }),
+    sess({ id: 'p2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true, tags: ['snow'] }),
+    sess({ id: 'p3', startTime: '2026-10-07T16:00:00.000Z', duration: 30, nightSrc: 'manual', nightMin: 0, weather: { temp: 70, code: 1 } }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'PA', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>DL-180C', 'Parent or Guardian Certification Form', "Learner's permit number", 'at least 65 hours of supervised practical driving',
+    '10 hours of nighttime driving and 5 hours of inclement weather driving', '21 years of age or older', 'dangers of distracted driving',
+    'basic rider course', 'end-of-course skill test teacher', 'person in loco parentis or spouse at least 18', 'Exam center', 'Or instructor #',
+    'Subscribed and sworn to before me', '(Seal)', 'not going with the teen driver', 'dl-180c.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html.split('<table class="form-table pa-log">')[1])).toEqual([
+    ['10/05/2026', '7:00 AM', '8:15 AM', 'Pat &lt;b&gt;Parent&lt;/b&gt;', 'PA9', '1 h 15 m', '0 h 0 m', 'Yes'],
+    ['10/06/2026', '4:00 PM', '5:00 PM', '', '', '0 h 15 m', '0 h 45 m', 'Yes'],
+    ['10/07/2026', '9:00 AM', '9:30 AM', '', '', '0 h 30 m', '0 h 0 m', ''],
+  ]);
+  expect(html).toContain('<span id="pa-total">2 h 45 m</span>');
+  expect(html).toContain('<td class="num" id="pa-night">0 h 45 m</td>');
+  expect(html).toContain('<td class="num" id="pa-wx">2 h 15 m</td>');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print DL-180C');
+});
+
+test('Pennsylvania form with no drives prints the certification, an empty log and zero inclement time', async ({ page }) => {
+  await openApp(page, { settings: { state: 'PA', driverName: '' }, sessions: [] });
+  const html = await printForm(page);
+  expect(tbodyRows(html.split('<table class="form-table pa-log">')[1])).toEqual([]);
+  expect(html).toContain('<td class="num" id="pa-wx">0 h 0 m</td>');
+  expect(html).not.toContain('pa-prior');
+  expect(html).toContain('<th>Inclement weather</th>');
+});

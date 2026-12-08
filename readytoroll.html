@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VRBbtyHTpQSObI9INI6Ode9J7sqdvhwMxcTig99CeOY=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CR8tfSPVTFL/6nT8WbyWM0LuuyQX9jvY190/uOOGEPo=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5495,6 +5495,25 @@ const FORMS={
   <p class="attest">The above record has been reviewed by a Kentucky State Police license examiner and shows that the applicant and parent/guardian have documented 60 hours of driving.</p>
   <div class="sig"><div class="sig-line">KSP license examiner</div><div class="sig-line">Date</div></div>`;
     }},
+  PA:{code:'DL-180C',rev:'6-25',button:'Print DL-180C',title:'Parent or Guardian Certification Form',
+    url:'https://www.pa.gov/content/dam/copapwp-pagov/en/penndot/documents/public/dvspubsforms/bdl/bdl-form/dl-180c.pdf',
+    render(f){
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Pennsylvania Department of Transportation.</p>
+  <div class="ff-grid">${formField('Print name of minor',settings.driverName)}${formField("Learner's permit number")}</div>
+  <p class="attest">I hereby certify that this minor applicant has completed at least 65 hours of supervised practical driving experience, including (except for a motorcycle permit applicant*) 10 hours of nighttime driving and 5 hours of inclement weather driving. This behind-the-wheel experience was given by a licensed driver or drivers 21 years of age or older.</p>
+  <p class="attest">I hereby certify that this minor has printed or viewed the educational materials on PennDOT's website on the dangers of distracted driving.</p>
+  <p class="form-sub">* Motorcycle permit applicants complete a Pennsylvania Motorcycle Safety Program basic rider course in place of the 10 nighttime and 5 inclement weather hours; it counts toward the 65 hours.</p>
+  <p><strong>Sign in the presence of a notary, driver license examiner, end-of-course skill test teacher, certified third party examiner, or motorcycle safety instructor.</strong></p>
+  <div class="sig"><div class="sig-line">X Signature of parent, guardian, person in loco parentis or spouse at least 18 years of age</div><div class="sig-line">Print name as it appears in the signature</div></div>
+  <div class="ff-grid">${formField('Exam center')}${formField('Examiner #')}${formField('Or instructor #')}</div>
+  <div class="notary">
+    <p>Notarized signature required only if the parent or guardian is not going with the teen driver to the Driver License Center for the skills test. Sign in the presence of the notary or a driver license examiner.</p>
+    <p>Subscribed and sworn to before me: month ______ day ______ year ________</p>
+    <div class="sig"><div class="sig-line">X Notarized signature</div><div class="sig-line">Signature of person administering oath</div><div class="seal">(Seal)</div></div>
+  </div>
+  ${supportLogHTML(formDrives(),{id:'pa',night:'Nighttime',inclement:true,rule:'at least 65 hours, 10 at night and 5 in inclement weather'})}`;
+    }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
     render(f){
@@ -5769,7 +5788,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
-  {date:'2026-12-08',asked:'New York, New Jersey and Kentucky forms',text:'Print the NY MV-262 or NJ BA-CSD certification of supervised driving, each with a supporting log of your drives, or the KY practice driving log with its day and night records.'},
+  {date:'2026-12-08',asked:'New York, New Jersey, Kentucky and Pennsylvania forms',text:'Print the NY MV-262, NJ BA-CSD or PA DL-180C certification, each with a supporting log of your drives (PA adds the inclement weather hours), or the KY practice driving log.'},
   {date:'2026-12-08',asked:'Nebraska, Wisconsin and Michigan forms',text:'Print the NE 50-hour certification, the WI HS-303 log and the Michigan supervised driving log. Michigan night now starts 30 minutes after sunset, as its log says.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
