@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zCpg8FKfs/t7/ejP8nKO6YIZkyZ9IJizvtTb7CdTiQQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-E4wwglCdG1HkkhEci9X+HtW0DAjAqBK3TUjKyRWI2Gk=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5054,6 +5054,20 @@ function vtTable(rows,title,cls){
   <tbody>${body}</tbody>
   <tfoot><tr><td colspan="4"><strong>Total practice time of ${title}</strong></td><td class="num">${fmtHM(t.total)}</td><td></td></tr></tfoot></table>`;
 }
+// Maine MVE-21 (B41): two pages of lines, 25 on page 1 and 24 on page 2, then the totals and the one
+// certification. The form says to duplicate it as needed, so later drives go on further pages of 25 and 24.
+const ME_PAGES=[25,24];
+function mePagesHTML(rows){
+  const pages=[];
+  for(let i=0,k=0;i<rows.length||!pages.length;k++){const n=ME_PAGES[k%2];pages.push(rows.slice(i,i+n));i+=n;}
+  return pages.map((pg,k)=>{
+    const body=pg.map(r=>{const sup=(r.s.supervisor||'').trim();
+      return`<tr><td>${fmtFormDate(r.s.startTime)} ${fmtFormTime(r.s.startTime)}</td><td class="num">${fmtHM(r.total)}</td><td class="num">${fmtHM(r.night)}</td><td>${sup?esc(sup)+', age ____':''}</td><td>${esc(r.s.supervisorLicense||'')}</td></tr>`;}).join('');
+    return`<h2${k?' class="page-break"':''}>Copy ${Math.floor(k/2)+1}, page ${k%2+1}</h2>
+  <table class="form-table me-log"><thead><tr><th>Date and time</th><th>Number of driving hours</th><th>Number of after dark driving hours</th><th>Supervising driver's name and age</th><th>License number of supervising driver</th></tr></thead>
+  <tbody>${body}</tbody></table>`;
+  }).join('');
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5260,6 +5274,31 @@ const FORMS={
   <tr><td><strong>Grand total</strong> (at least 60 hours)</td><td class="num">${fmtHM(t.total)}</td></tr>
   </tbody></table>
   <p>Write the state after each supervising driver's licence number if it is not there.</p>`;
+    }},
+  ME:{code:'MVE-21',rev:'5/22',button:'Print MVE-21',title:'Driving Log',
+    url:'https://www.maine.gov/sos/sites/maine.gov.sos/files/inline-files/MVE-21%20Permittee%20Driving%20Log%20Rev%205-22.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings);
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Department of the Secretary of State, Bureau of Motor Vehicles</p>
+  <div class="ff-grid">${formField('Name',settings.driverName)}${formField('Date of birth')}${formField('Telephone number')}</div>
+  <div class="ff-grid">${formField('Mailing address')}${formField("History number (top left of the learner's permit, above the date of birth)")}</div>
+  <h2>Certification of driving time</h2>
+  <p>A total of at least 70 hours of practice is required, and 10 hours of the total must be done after dark. You must hold your permit for 6 months before you can apply for your road test. Drivers under 21 send this log in place of the road test request card.</p>
+  <p class="form-warn" id="me-age">The form asks for each supervising driver's age. Write it in after the name before you send the log.</p>
+  ${missingLicenseNote(rows)}
+  ${mePagesHTML(rows)}
+  ${p.total>0?`<p class="form-warn" id="me-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log before signing.</p>`:''}
+  <table class="form-table"><tbody>
+  <tr><td><strong>Total hours of practice driving</strong> (at least 70)</td><td class="num" id="me-total">${fmtHM(t.total)}</td></tr>
+  <tr><td><strong>Total hours of night driving</strong> (at least 10)</td><td class="num" id="me-night">${fmtHM(t.night)}</td></tr>
+  </tbody></table>
+  <p>The parent, step-parent, guardian or spouse must certify the permittee's driving time. When the permittee has none of them, an employer may certify it. Keep a copy of this log for your records.</p>
+  <p class="attest">I hereby certify that the permittee named on this form has completed 70 hours of actual driving which included 10 hours of after dark driving.</p>
+  <div class="sig"><div class="sig-line">Print name</div><div class="sig-line">Relationship</div></div>
+  <div class="sig"><div class="sig-line">Signature</div><div class="sig-line">Date</div></div>
+  <p>To be scheduled for your road test, send the log (no money and not your learner's permit) to: Secretary of State, Bureau of Motor Vehicles, Examination Section, 29 State House Station, Augusta, ME 04333-0029.</p>
+  <p class="form-warn">Falsification of this driving log is a Class E crime.</p>`;
     }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
@@ -5535,6 +5574,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
   {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},
   {date:'2026-12-08',asked:'A Vermont log',text:'Print your drives in the layout of the VT VN-210 log sheet. Vermont night now starts 30 minutes after sunset and ends 30 minutes before sunrise, as the form says.'},
@@ -5544,7 +5584,6 @@ const WHATS_NEW=[
   {date:'2026-12-07',asked:'Show which drives were typed in',text:'The drive detail and printed log say whether a drive was timed live, backfilled, or added by hand.'},
   {date:'2026-12-07',asked:'Moving from RoadReady',text:'Help explains how to carry your RoadReady hours over (see “Moving from RoadReady” below).'},
   {date:'2026-12-07',asked:'The screen went dark mid-drive',text:'The screen now stays awake after you switch apps and come back during a drive.'},
-  {date:'2026-12-06',asked:'Let my parent sign off drives',text:'A parent can approve each drive from the parent link; approved drives show a badge.'},
 ];
 function whatsNewHTML(){
   return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
