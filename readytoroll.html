@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-W67BmQI7S0NTFZHtB9iHup0PCwtvE41WYMnFTv17ot4=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i8A0Ik3IlqS7mbY+oOCcL6T2BZs9NN9xc4GoOhWZHpU=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -4898,6 +4898,44 @@ function coSheetsHTML(rows){
   <tfoot><tr><td colspan="2"><strong>Totals for this page</strong></td><td class="num">${fmtHM(t.total)}</td><td class="num">${fmtHM(t.night)}</td><td></td></tr></tfoot></table>`;
   }).join('');
 }
+
+// Nevada DLD-130 (B41): Column A daytime and Column B nighttime, each drive on its own line with begin and
+// end times in AM/PM (the form refuses military time) and minutes. A drive with both parts goes on both
+// sides, split where the dark began or ended. 20 lines a sheet; the last sheet carries the grand totals.
+const NV_PER_SHEET=20;
+function nvLines(rows){
+  const day=[],night=[];
+  rows.forEach(r=>{
+    const t0=new Date(r.s.startTime).getTime(),end=r.s.endTime?new Date(r.s.endTime).getTime():t0+r.total*60000;
+    if(!r.night){day.push({t0,t1:end,min:r.total});return;}
+    if(!r.day){night.push({t0,t1:end,min:r.total});return;}
+    const[lat,lng]=driveLatLng(r.s),darkFirst=sunAltitude(t0+30000,lat,lng)<SUN_DOWN_DEG,cut=t0+(darkFirst?r.night:r.day)*60000;
+    (darkFirst?night:day).push({t0,t1:cut,min:darkFirst?r.night:r.day});
+    (darkFirst?day:night).push({t0:cut,t1:end,min:darkFirst?r.day:r.night});
+  });
+  return{day,night};
+}
+function nvSheetsHTML(rows){
+  const{day,night}=nvLines(rows),n=Math.max(1,Math.ceil(Math.max(day.length,night.length)/NV_PER_SHEET)),sheets=[];
+  const cells=l=>l?`<td>${fmtFormDate(l.t0)}</td><td>${fmtFormTime(l.t0)}</td><td>${fmtFormTime(l.t1)}</td><td class="num">${l.min}</td>`:'<td></td><td></td><td></td><td></td>';
+  const sum=ls=>ls.reduce((a,l)=>a+l.min,0);
+  let before=0;
+  for(let i=0;i<n;i++){
+    const a=day.slice(i*NV_PER_SHEET,(i+1)*NV_PER_SHEET),b=night.slice(i*NV_PER_SHEET,(i+1)*NV_PER_SHEET),sa=sum(a),sb=sum(b),last=i===n-1;
+    const body=Array.from({length:Math.max(a.length,b.length)},(_,k)=>`<tr>${cells(a[k])}${cells(b[k])}</tr>`).join('');
+    sheets.push(`<h2${i?' class="page-break"':''}>Log sheet ${i+1} of ${n}</h2>
+  <table class="form-table nv-sheet"><thead><tr><th colspan="4">Column A – Daytime driving</th><th colspan="4">Column B – Nighttime driving</th></tr>
+  <tr><th>Date</th><th>Begin</th><th>End</th><th>Minutes</th><th>Date</th><th>Begin</th><th>End</th><th>Minutes</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="3"><strong>Subtotal Column A</strong></td><td class="num">${sa}</td><td colspan="3"><strong>Subtotal Column B</strong></td><td class="num">${sb}</td></tr>
+  ${last?`<tr><td colspan="7">Minutes subtotal from additional sheets</td><td class="num" id="nv-before">${before}</td></tr>
+  <tr><td colspan="7"><strong>Total minutes</strong></td><td class="num" id="nv-total">${before+sa+sb}</td></tr>
+  <tr><td colspan="7"><strong>Total hours</strong> (total minutes divided by 60)</td><td class="num" id="nv-hours">${((before+sa+sb)/60).toFixed(1)}</td></tr>`
+    :`<tr><td colspan="7">Minutes on this sheet (carry to the last sheet)</td><td class="num">${sa+sb}</td></tr>`}</tfoot></table>`);
+    before+=sa+sb;
+  }
+  return sheets.join('');
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5053,6 +5091,28 @@ const FORMS={
   </tbody></table>
   <p class="attest">Please check all totals prior to signing. By signing below, I certify that the above total hours of driving experience is true and accurate.</p>
   <div class="sig"><div class="sig-line">Name of parent, guardian or responsible adult</div><div class="sig-line">Signature</div><div class="sig-line">Date</div></div>`;
+    }},
+  NV:{code:'DLD-130',rev:'1/2023',button:'Print DLD-130',title:'Beginning Driver Experience Log',
+    url:'https://dmv.nv.gov/pdfforms/dld130.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings);
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Nevada Department of Motor Vehicles, Field Services Division (NRS 483.2521). Must be completed before the drive test appointment.</p>
+  <div class="ff-grid">${formField("Applicant's name",settings.driverName)}${formField('Instruction permit or restricted licence no.')}</div>
+  <p class="form-warn">Nevada accepts its own DLD-130 log, filled in by hand in blue or black ink (no pencil or gel pens, no military time), with original signatures. Use this page as a worksheet and copy each line onto DLD-130.</p>
+  <p>Drivers under 18 need 50 hours (3,000 minutes) of supervised driving, 10 hours (600 minutes) of them in darkness. Where no driver education course is offered within 30 miles and online driver education is not possible, it is 100 hours (6,000 minutes), still 10 hours (600 minutes) in darkness. Hand in every log sheet, and the driver education certificate if one is required, before the skills test.</p>
+  ${nvSheetsHTML(rows)}
+  ${p.total>0?`<p class="form-warn" id="nv-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add the minutes from those log sheets before signing.</p>`:''}
+  <table class="form-table"><tbody>
+  <tr><td>Daytime minutes (Column A)</td><td class="num">${t.day}</td></tr>
+  <tr><td>Nighttime minutes (Column B, at least 600)</td><td class="num" id="nv-night">${t.night}</td></tr>
+  <tr><td><strong>Grand total minutes / hours</strong> (at least 3,000 / 50)</td><td class="num" id="nv-grand">${t.total} / ${(t.total/60).toFixed(1)}</td></tr>
+  </tbody></table>
+  <h2>Parent/Legal Guardian Certification of Behind-The-Wheel Driver Experience</h2>
+  <p class="attest">I, the undersigned, certify that I am the ______________________ (relationship) of the person named above, and that they have completed the required number of hours of behind-the-wheel driving experience with a restricted licence, instruction permit or restricted permit issued under NRS 483.267, 483.270 or 483.280.</p>
+  <div class="sig"><div class="sig-line">Signature of parent/legal guardian</div><div class="sig-line">Licence/ID number</div><div class="sig-line">Date</div></div>
+  <div class="sig"><div class="sig-line">Signature of Notary Public or Field Services Representative</div><div class="sig-line">Date</div></div>
+  <p>Signatures must be originals; photocopies are not accepted. No changes may be made once the form is signed.</p>`;
     }},
 };
 

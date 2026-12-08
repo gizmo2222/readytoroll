@@ -145,7 +145,7 @@ test('form with zero drives still prints the affidavit, an empty log and zero to
 });
 
 test('a state without a form falls back to the generic record', async ({ page }) => {
-  await openApp(page, { settings: { state: 'NV' }, sessions: OH_DRIVES() });
+  await openApp(page, { settings: { state: 'UT' }, sessions: OH_DRIVES() });
   const html = await printForm(page);
   expect(html).toContain('ReadyToRoll — Supervised Driving Record');
   expect(html).toContain('Skills Checklist');
@@ -166,7 +166,7 @@ test('Settings shows the state form button only for a state with a form, and it 
   await stubPrintWindow(page);
   await btn.click();
   expect(await page.evaluate(() => window.__printed.join(''))).toContain('Fifty Hour Affidavit');
-  await page.evaluate(() => { settings.state = 'NV'; renderSettings(); });
+  await page.evaluate(() => { settings.state = 'UT'; renderSettings(); });
   await expect(page.locator('#print-form-btn')).toHaveCount(0);
 });
 
@@ -204,4 +204,53 @@ test('Colorado form with no drives prints one empty sheet and no prior-hours lin
   expect(html).not.toContain('co-prior');
   await page.evaluate(() => navigate('settings'));
   await expect(page.locator('#print-form-btn')).toHaveText('Print DR 2324');
+});
+
+// Nevada DLD-130 (B41). No GPS position, so the split uses the Nevada centre: sun up at 6 PM on 1 Oct, down at 6:30 AM on 3 Oct.
+const NV_DRIVES = () => [
+  sess({ id: 'nv1', startTime: '2026-10-02T01:00:00.000Z', duration: 90, nightSrc: 'manual', nightMin: 30, notes: 'x' }),
+  sess({ id: 'nv2', startTime: '2026-10-03T13:30:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 20 }),
+  sess({ id: 'nv3', startTime: '2026-10-02T22:00:00.000Z', duration: 45 }),
+];
+
+test('Nevada form prints DLD-130 with day and night columns, AM/PM times, minutes and split drives on both sides', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'NV', driverName: 'Sky <b>Lee</b>', priorTotal: 2, priorNight: 0.5 }, sessions: NV_DRIVES() });
+  const html = (await printForm(page)).replace(/ /g, ' ');
+  for (const s of ['<title>DLD-130', 'Beginning Driver Experience Log', 'NRS 483.2521', 'Instruction permit or restricted licence no.',
+    'Column A – Daytime driving', 'Column B – Nighttime driving', 'blue or black ink', 'no military time', '3,000 minutes', '6,000 minutes',
+    'NRS 483.267, 483.270 or 483.280', 'Notary Public or Field Services Representative', 'Signatures must be originals', 'dld130.pdf', 'Sky &lt;b&gt;Lee&lt;/b&gt;'])
+    expect(html).toContain(s);
+  const sheets = html.split('<table class="form-table nv-sheet">').slice(1);
+  expect(sheets).toHaveLength(1);
+  expect(tbodyRows(sheets[0])).toEqual([
+    ['10/01/2026', '6:00 PM', '7:00 PM', '60', '10/01/2026', '7:00 PM', '7:30 PM', '30'],
+    ['10/02/2026', '3:00 PM', '3:45 PM', '45', '10/03/2026', '6:30 AM', '6:50 AM', '20'],
+    ['10/03/2026', '6:50 AM', '7:30 AM', '40', '', '', '', ''],
+  ]);
+  expect(sheets[0]).toMatch(/Subtotal Column A<\/strong><\/td><td class="num">145<\/td>.*Subtotal Column B<\/strong><\/td><td class="num">50</);
+  expect(html).toContain('<td class="num" id="nv-before">0</td>');
+  expect(html).toContain('<td class="num" id="nv-total">195</td>');
+  expect(html).toContain('<td class="num" id="nv-hours">3.3</td>');
+  expect(html).toContain('<td class="num" id="nv-night">50</td>');
+  expect(html).toContain('<td class="num" id="nv-grand">195 / 3.3</td>');
+  expect(html).toContain('2.0 h (0.5 at night) were logged before ReadyToRoll');
+  expect(html).not.toMatch(/\b(1[3-9]|2[0-3]):\d\d\b/);   // no military time anywhere
+});
+
+test('Nevada form starts a new sheet after 20 lines and carries the earlier sheets into the last one', async ({ page }) => {
+  const drives = Array.from({ length: 22 }, (_, i) => sess({ id: 'nd' + i, startTime: new Date(Date.UTC(2026, 8, 1 + i, 19)).toISOString(), duration: 30 }));
+  drives.push(sess({ id: 'nn', startTime: '2026-09-05T05:00:00.000Z', duration: 40, nightSrc: 'manual', nightMin: 40, isNight: true }));
+  await openApp(page, { clock: new Date('2026-10-10T12:00:00Z'), settings: { state: 'NV' }, sessions: drives });
+  const html = await printForm(page);
+  const sheets = html.split('<table class="form-table nv-sheet">').slice(1);
+  expect(sheets).toHaveLength(2);
+  expect(html).toContain('Log sheet 2 of 2');
+  expect(tbodyRows(sheets[0])).toHaveLength(20);
+  expect(tbodyRows(sheets[1])).toHaveLength(2);
+  expect(sheets[0]).toContain('Minutes on this sheet (carry to the last sheet)</td><td class="num">640</td>');
+  expect(html).toContain('<td class="num" id="nv-before">640</td>');
+  expect(html).toContain('<td class="num" id="nv-total">700</td>');
+  expect(html).not.toContain('nv-prior');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print DLD-130');
 });
