@@ -545,3 +545,25 @@ test('New York form with no drives prints nine blank school rows, an empty log a
   expect(html).not.toContain('ny-prior');
   expect(html).toContain('<h2 class="page-break">Supporting log</h2>');
 });
+
+test('New Jersey form prints the BA-CSD certification, the suspension warning and a supporting log in darkness', async ({ page }) => {
+  const drives = [
+    sess({ id: 'j1', startTime: '2026-10-05T14:00:00.000Z', endTime: '2026-10-05T15:15:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'NJ9' }),
+    sess({ id: 'j2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'NJ', driverName: 'Al <i>Fox</i>' }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>BA-CSD', 'Certification of Supervised Driving', 'P.O. Box 129, Trenton, NJ 08666-0129', 'Print and sign by hand',
+    'special learner\'s permit', 'including 10 hours during darkness', 'suspended for six months', 'valid New Jersey driver\'s license',
+    'Signature of parent, guardian, or supervising driver', 'BA-CSD.pdf', 'It is not the official form', 'Supporting log for Al &lt;i&gt;Fox&lt;/i&gt;'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html.split('<table class="form-table nj-log">')[1])).toEqual([
+    ['10/05/2026', '7:00 AM', '8:15 AM', 'Pat &lt;b&gt;Parent&lt;/b&gt;', 'NJ9', '1 h 15 m', '0 h 0 m'],
+    ['10/06/2026', '4:00 PM', '5:00 PM', '', '', '0 h 15 m', '0 h 45 m'],
+  ]);
+  expect(html).toContain('<span id="nj-total">2 h 15 m</span>');
+  expect(html).toContain('<td class="num" id="nj-night">0 h 45 m</td>');
+  expect(html).not.toContain('nj-prior');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print BA-CSD');
+});
