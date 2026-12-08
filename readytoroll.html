@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-532i1wqB0wRVkzg2XULQSVRoR0X21lXxmuXf3IIGpuE=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-s2XeLEiE5pyL3ABhzaT27crrPg/QMpa/2hgmvZCy/k8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -1425,6 +1425,19 @@ function lateNightMinutes(s){
 
 // Pure: totals for any list of drives (own drives, or the parent view's copy)
 function nightSplit(s){const n=sessionNightMin(s);return{n,split:n>0&&n<(s.duration||0)};}
+// B45: how a drive's night minutes were worked out, in words (detail) or short (print). Sun splits name the
+// position the split uses: the drive's own GPS start, else the newest drive with GPS, else the state centre.
+function nightRule(s,short){
+  if(s.nightSrc==='sun'){
+    const st=settings.state in STATE_CENTER?settings.state:'CA',own=sessionLatLng(s),other=!own&&sessions.some(x=>sessionLatLng(x));
+    const where=own?(short?'GPS':"at the drive's GPS start"):other?(short?'last GPS':'near your newest drive with GPS (this one has none)'):(short?st+' centre':'at the centre of '+(STATE_REQS[st]?.name||st)+' (no GPS on this drive)');
+    const off=Number(s.nightOffsetMin)||0;
+    return short?'Sun, '+where+(off?', +'+off+' min':''):'Sunset to sunrise '+where+(off?'; night starts '+off+' minutes after sunset and ends '+off+' minutes before sunrise (state rule)':'');
+  }
+  if(s.nightSrc==='manual')return short?'By hand':'Set by hand as a '+(s.isNight?'night':'day')+' drive';
+  if(s.nightMin!=null&&isFinite(s.nightMin))return short?'Saved':'Split saved by an earlier version of the app';
+  return short?'Whole drive':'Older drive: counted whole as '+(s.isNight?'night':'day');
+}
 // prior = hours logged before ReadyToRoll ({total,night}, from Settings): they count toward the goal, never toward per-drive stats
 function computeTotals(list,now=new Date(),prior=null){
   let totalMin=0,nightMin=0,inclementMin=0,distMi=0,maxSpeed=0,totalSpeed=0,speedCount=0;
@@ -4165,6 +4178,7 @@ function showSessionDetail(id){
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
       <div class="detail-item" id="d-recorded" style="grid-column:1/-1"><div class="di-label">Recorded</div><div class="di-val">${esc(recordedHow(s))}</div></div>
+      <div class="detail-item" id="d-night-rule" style="grid-column:1/-1"><div class="di-label">Night rule</div><div class="di-val">${esc(nightRule(s))}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
       ${coachDetailHTML(s)}
       ${detailApprovalHTML(s)}
@@ -5179,6 +5193,7 @@ function genericLogHTML(){
     <td>${(()=>{const {n,split}=nightSplit(s);return split?'Night '+fmtDur(n):(s.isNight?'Night':'Day');})()}</td>
     <td>${esc(s.supervisor||'')}</td>
     <td>${s.weather?esc(s.weather.temp)+'°F '+wxEmoji(s.weather.code):''}</td>
+    <td>${esc(nightRule(s,true))}</td>
     <td>${esc(recordedHow(s,true))}</td>
     <td>${esc((s.notes||'').substring(0,40))}</td>
   </tr>`).join('');
@@ -5188,7 +5203,7 @@ function genericLogHTML(){
   <p><strong>Total Hours:</strong> ${totals.totalHours.toFixed(1)} / ${reqs.total} required &nbsp;&nbsp; <strong>Night Hours:</strong> ${totals.nightHours.toFixed(1)} / ${reqs.night} required</p>
   ${totals.priorHours>0?`<p id="prior-line">Includes ${totals.priorHours.toFixed(1)} h (${totals.priorNight.toFixed(1)} at night) logged before ReadyToRoll, not listed below.</p>`:''}
   <h2>Session Log</h2>
-  <table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th><th>Distance</th><th>Day/Night</th><th>Supervisor</th><th>Weather</th><th>Recorded</th><th>Notes</th></tr></thead>
+  <table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Duration</th><th>Distance</th><th>Day/Night</th><th>Supervisor</th><th>Weather</th><th>Night rule</th><th>Recorded</th><th>Notes</th></tr></thead>
   <tbody>${rows}</tbody></table>
   <h2>Skills Checklist</h2>
   <table><thead><tr><th>Skill</th><th>Category</th><th>Status</th><th>Last Practiced</th></tr></thead>
