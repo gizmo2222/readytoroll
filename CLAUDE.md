@@ -46,7 +46,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (476 tests; under a minute; it starts its own server on port 4173).
+Run the suite (478 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
@@ -141,7 +141,7 @@ open the range you need.
 | Settings | 3069–3210 | `renderSettings` 3071, `previewState` 3152, `saveSettingsForm` 3161 (also `#prior-card`: `#s-prior-total`/`#s-prior-night`), accent/font/theme/car setters 3187–3195, `clearAllData` 3201 |
 | Export / import / print | 3211–3417 | `DEVICE_ONLY_SETTINGS` (search for it), `exportPayload`/`exportJSON` 3215–3219, `cleanImportedSession` 3230, `cleanImportedSettings` 3260, `applyImport` 3293, `exportCSV` 3340, `importData` 3355; state-form print (B7, search `// State-form print`, ~3836): `formDrives` ~3839 (category drives left out, oldest first), `FORMS` ~3857 (OH, CA, TX, MN, IN, FL, CO (B41, `coSheetsHTML`: 13 drives a sheet), NV (B41, `nvLines`/`nvSheetsHTML`: day and night columns, AM/PM, 20 lines a sheet), NC (DL-4A, flags weeks over 10 hours); per state: `code`, `rev`, `button`, `url`, `render`; Settings shows `#print-form-btn` when one exists), `genericLogHTML` ~3996, `PRINT_CSS`, `printLog(mode)` ~4032 (`'form'` uses `FORMS[settings.state]`, `'certificate'` the completion certificate, else the generic record; the page it writes has no script, the opener calls `w.print()` as the popup inherits the CSP); completion certificate (B14, before `PRINT_CSS`): `certStats` (null until `progressLeft().allMet`; totals only), `certificateHTML`, `CERT_CSS`, `shareOrSave` (share sheet, then download; also used by `shareSession`), `shareCertificate`, `certCardHTML` (`#cert-card` on home and dashboard; Settings `#print-cert-btn`) |
 | Weather and geocoding | 3418–3442 | `fetchJSON` 3421, `fetchWeather` 3426, `reverseGeocode` 3433 |
-| Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
+| Manual entry and help | 3443–3563 | `openManualModal` 3448, `closeManualModal` 3487, `WHATS_NEW`/`whatsNewHTML` (B46, before `openHelp`: newest first, each naming what was asked for; rendered into `#help-whats-new` at the top of Help; add a line per noticeable release, keep about ten; no contact line until Nick names an address), `openHelp` 3490, modal Escape and focus-trap `keydown` handler 3491, `closeHelp` 3503, `saveManualDrive` 3506 |
 | Helpers | 3564–3633 | `esc` 3567, `focusSelector`/`fieldDefault`/`keepUiState` (B31, after `esc`: re-render keeping focus by id or `data-*`, caret, and unsaved typing whose stored value did not change; blurs a focused field first so its save runs before the render; `renderSettings` wraps `renderSettingsView`, history filter and sort use it), `haversineMeters` 3570, `routeDistMiles` 3576, `fmtLeft` (B23: hours left, minutes under 0.05 h), `fmtDur`/`fmtTime`/`fmtDate` 3586–3592, `TAG_LABELS` 3595 + `setCategoryChips` (B6, state category chips in manual and quick add), `toast` 3600 (queues behind undo, writes `#sr-announce`), `toastUndo`/`undoDelete` 3609–3621 |
 | Onboarding | 3634–3675 | `initOnboarding` 3636, `obNext` 3650, `obFocus` 3664, `obFinish` 3666 |
 | Event dispatch (B21) | `// EVENT DISPATCH` banner, before Init | No inline `on*=` handlers: markup carries `data-click`/`data-change`/`data-input`/`data-toggle="name"` (+ `data-arg`), looked up in the `ACTIONS` allow-list by `dispatchAction`; `data-keyclick` makes Space/Enter click chips and role=button divs; `toggleChip` |
@@ -178,6 +178,7 @@ open the range you need.
 | `tests/approvals.spec.js` | | B37: `sha256Hex` against WebCrypto, parent approve one/all on a derived sealed blob, link's write key refused on the summary and sync blobs, allow-list unchanged, teen badges, edited since approval, re-approve, revoke carry-over and old blob deleted, Clear all, blob entries checked, import/export/merge |
 | `tests/promise.spec.js` | | B40: the no-login line on onboarding, first run, home (Export button, sync wording) and Settings |
 | `tests/night-golden.spec.js`, `tests/fixtures/night-golden.json` | | B45: every stored session shape with day and night minutes pinned in CA and OH, across reload, export/import and the `dl_` migration; night-rule wording. Never edit an expected value to make it pass |
+| `tests/whats-new.spec.js` | | B46: What's new at the top of Help with the version, newest first, escaped, no contact line |
 | `tests/recorded.spec.js` | | B44: recorded-how labels in the detail and generic print, edited-times flag, hand-entered share on the certificate, import cleaning |
 | `tests/wake-lock.spec.js` | | B42: lock at start, dropped on hide and asked again on return, none without a drive, a late grant after stop released |
 | `tests/onboarding.spec.js` | 163 | Onboarding steps, help modal, modal Escape and focus trap |
