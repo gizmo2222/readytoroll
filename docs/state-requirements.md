@@ -1,6 +1,6 @@
 # State supervised-driving requirements: audit
 
-The audit checked the `STATE_REQS` table of the app (in `readytoroll.html`) against the official DMV/DOT page,
+The audit checked the app's `STATE_REQS` table (in `readytoroll.html`) against the official DMV/DOT page,
 statute or driver manual of each state. Hours are written as total/night (and /inclement where a state requires it).
 
 - **Date checked:** 2026-11-05
