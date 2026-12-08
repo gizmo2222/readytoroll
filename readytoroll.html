@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-s2XeLEiE5pyL3ABhzaT27crrPg/QMpa/2hgmvZCy/k8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gJr9O5q2XmlpCcNz7fzE9+zF+5dZdhN+Dbm5WHxwyiA=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -596,7 +596,10 @@ html.rtr-framed body>*:not(#frame-guard){display:none!important}
     </div>
     <div class="modal-body" style="padding-bottom:32px">
 
-      <div class="section-title" style="margin-top:4px">Home Tab</div>
+      <div class="section-title" style="margin-top:4px">What's new</div>
+      <div class="card" id="help-whats-new" style="font-size:.84rem;line-height:1.6"></div>
+
+      <div class="section-title">Home Tab</div>
       <div class="card" style="font-size:.84rem;line-height:1.6">
         The home screen shows your progress ring, your pace (hours a week over the last four weeks and when you would finish, or what you need for your goal date), your car (set in Settings → Your Car), action buttons to start or add a drive, and a <b>Tip of the Day</b> — a different driving tip every day.
       </div>
@@ -5419,7 +5422,24 @@ function openManualModal(editId=null){
 function closeManualModal(){editingSessionId=null;document.getElementById('manual-modal').classList.remove('open');if(_modalTrigger){_modalTrigger.focus();_modalTrigger=null;}}
 document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target===document.getElementById('manual-modal'))closeManualModal();});
 
-function openHelp(){_modalTrigger=document.activeElement;document.getElementById('help-modal').classList.add('open');setTimeout(()=>{const f=document.querySelector('#help-modal .modal-sheet');if(f)f.focus();},50);}
+// B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
+// something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
+const WHATS_NEW=[
+  {date:'2026-12-08',asked:'A North Carolina log',text:'Print your drives in the layout of the NC DL-4A log, with weeks over 10 hours flagged.'},
+  {date:'2026-12-08',asked:'Why is this drive night?',text:'Each drive now says how its night time was counted: the sun at your GPS start, the state centre, or set by hand.'},
+  {date:'2026-12-07',asked:'Colorado and Nevada forms',text:'Print the CO DR 2324 and NV DLD-130 logs, page totals included.'},
+  {date:'2026-12-07',asked:'Show which drives were typed in',text:'The drive detail and printed log say whether a drive was timed live, backfilled, or added by hand.'},
+  {date:'2026-12-07',asked:'Moving from RoadReady',text:'Help explains how to carry your RoadReady hours over (see “Moving from RoadReady” below).'},
+  {date:'2026-12-07',asked:'The screen went dark mid-drive',text:'The screen now stays awake after you switch apps and come back during a drive.'},
+  {date:'2026-12-06',asked:'Let my parent sign off drives',text:'A parent can approve each drive from the parent link; approved drives show a badge.'},
+  {date:'2026-12-06',asked:'Two teens, one phone',text:'Add a second driver in Settings; each keeps their own drives, sync code and parent link.'},
+  {date:'2026-12-05',asked:'Tips on smoother driving',text:'Optional smoothness coaching counts hard brakes and starts, on this phone only.'},
+  {date:'2026-12-04',asked:'Hours from before the app',text:'Add hours logged before ReadyToRoll in Settings; they count toward your goal.'},
+];
+function whatsNewHTML(){
+  return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
+}
+function openHelp(){const wn=document.getElementById('help-whats-new');if(wn)wn.innerHTML=whatsNewHTML();_modalTrigger=document.activeElement;document.getElementById('help-modal').classList.add('open');setTimeout(()=>{const f=document.querySelector('#help-modal .modal-sheet');if(f)f.focus();},50);}
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'&&e.key!=='Tab')return;
   const open=[['modal',closeModal],['help-modal',closeHelp],['manual-modal',closeManualModal],['quick-modal',closeQuickModal],['resume-modal',()=>{}]].find(([id])=>document.getElementById(id)?.classList.contains('open'));
