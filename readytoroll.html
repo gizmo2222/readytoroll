@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ywRbUZNw8hJ7LL/4nztae3fEsivq5aAPgth2mV20JeA=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-532i1wqB0wRVkzg2XULQSVRoR0X21lXxmuXf3IIGpuE=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5136,6 +5136,35 @@ const FORMS={
   <div class="sig"><div class="sig-line">Signature of parent/legal guardian</div><div class="sig-line">Licence/ID number</div><div class="sig-line">Date</div></div>
   <div class="sig"><div class="sig-line">Signature of Notary Public or Field Services Representative</div><div class="sig-line">Date</div></div>
   <p>Signatures must be originals; photocopies are not accepted. No changes may be made once the form is signed.</p>`;
+    }},
+  NC:{code:'DL-4A',rev:'09/2011',button:'Print DL-4A',title:'Driving Log to Advance to N.C. Level 2 Limited Provisional Driver License',
+    url:'https://www.ncdot.gov/dmv/downloads/Documents/DL-4A.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings);
+      // G.S. 20-11(d): no more than 10 hours a week count toward the 60 (weeks run Sunday to Saturday here)
+      const perWeek={};rows.forEach(r=>{const d=new Date(r.s.startTime);d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay());perWeek[d.getTime()]=(perWeek[d.getTime()]||0)+r.total;});
+      const over=Object.values(perWeek).filter(m=>m>600).length,counted=Object.values(perWeek).reduce((a,m)=>a+Math.min(600,m),0);
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td><td class="num">${fmtHM(r.total)}</td>`+
+        `<td>${esc(r.s.supervisor||'')}</td><td>${esc(r.s.supervisorLicense||'')}</td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">North Carolina Division of Motor Vehicles, Form DL-4A</p>
+  <p><strong>Requirements:</strong> at least 60 hours of driving, no more than 10 hours a week counted toward the 60, and at least 10 of the 60 hours at night. The log must be signed by a supervising driver and turned in to DMV when you apply for the Level 2 licence. A supervising driver is a parent, grandparent or guardian of the permit holder, or a responsible person the parent or guardian approves, and must have held a driver licence for at least five years.</p>
+  <div class="ff-grid">${formField('Customer name (please print)',settings.driverName)}${formField("Customer's DL number")}</div>
+  <p class="attest">I, ______________________________ (print supervising driver's name), do certify that the information on this form is true and accurate and is in accordance with N.C. G.S. 20-11(d).</p>
+  <div class="sig"><div class="sig-line">Supervising driver's signature</div><div class="sig-line">Date</div></div>
+  <p class="form-warn">Notice: if the Division has cause to believe that a driving log has been falsified, the permit holder must complete a new driving log with the same requirements and cannot get a limited provisional licence for six months.</p>
+  ${over?`<p class="form-warn" id="nc-week">${over} week${over===1?' has':'s have'} more than 10 hours logged. Counting at most 10 hours a week gives ${fmtHM(counted)}.</p>`:''}
+  ${missingLicenseNote(rows)}
+  <table class="form-table nc-log"><thead><tr><th>Date</th><th>Time of day</th><th>Time of night</th><th>Amount of driving time</th><th>Supervising driver's printed name</th><th>Supervising driver's DL (number and state)</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td><strong>Totals</strong></td><td class="num" id="nc-day">${fmtHM(t.day)}</td><td class="num" id="nc-night">${fmtHM(t.night)}</td><td class="num" id="nc-grand">${fmtHM(t.total)}</td><td colspan="2"></td></tr></tfoot></table>
+  ${p.total>0?`<p class="form-warn" id="nc-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log before signing.</p>`:''}
+  <table class="form-table"><tbody>
+  <tr><td>Total day hours driven</td><td class="num">${fmtHM(t.day)}</td></tr>
+  <tr><td>Total night hours driven (at least 10 hours)</td><td class="num">${fmtHM(t.night)}</td></tr>
+  <tr><td><strong>Grand total</strong> (at least 60 hours)</td><td class="num">${fmtHM(t.total)}</td></tr>
+  </tbody></table>
+  <p>Write the state after each supervising driver's licence number if it is not there.</p>`;
     }},
 };
 
