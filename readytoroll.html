@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-E4wwglCdG1HkkhEci9X+HtW0DAjAqBK3TUjKyRWI2Gk=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AN3mhV2JIoP5bNv091kFSgktu6JkWeVMzwbLI7oVkh8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5300,6 +5300,27 @@ const FORMS={
   <p>To be scheduled for your road test, send the log (no money and not your learner's permit) to: Secretary of State, Bureau of Motor Vehicles, Examination Section, 29 State House Station, Augusta, ME 04333-0029.</p>
   <p class="form-warn">Falsification of this driving log is a Class E crime.</p>`;
     }},
+  NE:{code:'DMV 06-91/TSIE3',rev:'1/08',button:'Print NE 50-hour certification',title:'School Permit/Provisional Operator\'s Permit 50 Hour Certification',
+    url:'https://dmv.nebraska.gov/sites/dmv.nebraska.gov/files/doc/dls/forms/pop50hrcert.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings);
+      const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td>${fmtFormTime(r.s.startTime)}</td><td>${r.s.endTime?fmtFormTime(r.s.endTime):''}</td><td>${esc(r.s.supervisor||'')}</td>`+
+        `<td>${esc(r.s.supervisorLicense||'')}</td><td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td></tr>`).join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Nebraska Department of Motor Vehicles. Please return this form to the examiner.</p>
+  <div class="ff-grid">${formField("Applicant's name",settings.driverName)}${formField('Permit number')}</div>
+  <p class="attest">I certify that the applicant named above, with the permit number above, has had a minimum of 50 hours of lawful behind-the-wheel motor vehicle operation, including at least 10 hours between sunset and sunrise, under conditions that reflect department-approved driver safety course curriculum, and is sufficiently prepared and able to operate a motor vehicle safely.</p>
+  <p class="attest">I also certify that all 50 hours were spent with a parent, guardian, or adult at least twenty-one years of age who has a current Nebraska operator's license or who is licensed in another state.</p>
+  <p class="attest">I certify that all information submitted by me regarding this is true and correct.</p>
+  <div class="sig"><div class="sig-line">Signature of parent, guardian or licensed driver 21 years of age or older</div><div class="sig-line">Date</div></div>
+  <p>The certification is one of the ways to qualify for a POP; a DMV-approved driver safety course is the other. You must also have held your school or learner's permit for at least six months.</p>
+  <h2 class="page-break">Supporting log</h2>
+  <p>The certification has no log of its own. This record backs up the hours certified above.</p>
+  ${p.total>0?`<p class="form-warn" id="ne-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log before signing.</p>`:''}
+  <table class="form-table ne-log"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Supervising adult</th><th>Licence number</th><th>Day</th><th>Sunset to sunrise</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="5"><strong>Totals</strong> (<span id="ne-total">${fmtHM(t.total)}</span>) — at least 50 hours, 10 between sunset and sunrise</td><td class="num">${fmtHM(t.day)}</td><td class="num" id="ne-night">${fmtHM(t.night)}</td></tr></tfoot></table>`;
+    }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
     render(f){
@@ -5574,6 +5595,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'A Nebraska form',text:'Print the NE 50-hour certification for your POP, with a supporting log of every drive.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
   {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},
@@ -5583,7 +5605,6 @@ const WHATS_NEW=[
   {date:'2026-12-07',asked:'Colorado and Nevada forms',text:'Print the CO DR 2324 and NV DLD-130 logs, page totals included.'},
   {date:'2026-12-07',asked:'Show which drives were typed in',text:'The drive detail and printed log say whether a drive was timed live, backfilled, or added by hand.'},
   {date:'2026-12-07',asked:'Moving from RoadReady',text:'Help explains how to carry your RoadReady hours over (see “Moving from RoadReady” below).'},
-  {date:'2026-12-07',asked:'The screen went dark mid-drive',text:'The screen now stays awake after you switch apps and come back during a drive.'},
 ];
 function whatsNewHTML(){
   return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
