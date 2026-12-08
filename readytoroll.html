@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tj/umPYE6LDnu3eNASyQQ8KTcqjJVUYOhl/4t2ghcCc=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zCpg8FKfs/t7/ejP8nKO6YIZkyZ9IJizvtTb7CdTiQQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -1687,12 +1687,13 @@ function mergeSyncData(data) {
   const tomb = addTombstones(loadTombstones(), data && data.deleted);
   const byId = new Map(sessions.map(s => [s.id, s]));
   let added = 0, changed = 0, removed = 0;
+  const incoming = [];   // B48: drives new or changed here, checked for overlaps after the merge
   for (const raw of (data && data.sessions) || []) {
     const r = cleanImportedSession(raw);   // another device's copy gets the same checks as a backup file
     if (!r) continue;
     const mine = byId.get(r.id);
-    if (!mine) { byId.set(r.id, r); added++; }
-    else if ((r.updatedAt || '') > (mine.updatedAt || '')) { const a = newerApproval(r.approval, mine.approval); if (a) r.approval = a; byId.set(r.id, r); changed++; }
+    if (!mine) { byId.set(r.id, r); added++; incoming.push(r.id); }
+    else if ((r.updatedAt || '') > (mine.updatedAt || '')) { const a = newerApproval(r.approval, mine.approval); if (a) r.approval = a; byId.set(r.id, r); changed++; incoming.push(r.id); }
     else if (r.approval && newerApproval(mine.approval, r.approval) !== mine.approval) { mine.approval = r.approval; changed++; }   // B37: the newest approval per drive is kept
   }
   for (const [id, s] of [...byId]) {
@@ -1707,6 +1708,7 @@ function mergeSyncData(data) {
     if (saveSessions()) checkMilestones({ silent: true });   // drives from another device never celebrate
     renderSessionViews();
     if (added > 0) toast('Synced — ' + added + ' new drive' + (added === 1 ? '' : 's') + ' added');
+    warnOverlaps(incoming.filter(id => byId.has(id)));
   }
   return { added, changed, removed };
 }
@@ -2400,6 +2402,7 @@ function saveQuickDrive(){
   onSessionsChanged();
   closeQuickModal();
   toast('Drive logged ✓');
+  warnOverlaps([s.id]);
 }
 
 // ═══════════════════════════════════════════════════
@@ -3067,7 +3070,7 @@ function renderDashboard(){
     ${recentlyPracticed.length?`<div class="section-title">Recently Practiced Skills</div>
       <div class="card"><div class="recent-skills">${recentlyPracticed.map(s=>`<span class="skill-chip">✅ ${s.label}</span>`).join('')}</div></div>`:''}
     <div class="section-title">Recent Sessions</div>
-    ${recent.length?`<div class="card">${recent.map(s=>sessionRowHTML(s,false)).join('')}</div>`:emptyStateHTML('car','No sessions yet','Tap Drive to log your first drive')}
+    ${recent.length?`<div class="card">${(ovm=>recent.map(s=>sessionRowHTML(s,false,ovm)).join(''))(overlapMap())}</div>`:emptyStateHTML('car','No sessions yet','Tap Drive to log your first drive')}
   `;
   animateRing(el);
   el.querySelectorAll('.session-row').forEach(r=>r.addEventListener('click',()=>showSessionDetail(r.dataset.id)));
@@ -3397,7 +3400,29 @@ function progressRing(pct,color,size=106,stroke=10,animated=false){
 
 function animateRing(root,delay=50){requestAnimationFrame(()=>{const c=root&&root.querySelector('.ring-circle-progress');if(c)setTimeout(()=>{c.style.strokeDashoffset=c.dataset.target;},delay);});}
 
-function sessionRowHTML(s, showSwipeDelete=true){
+// B48: two phones on one sync code can log the same drive twice. A drive that overlaps another by more than half of
+// the shorter one is flagged, never blocked or removed: a toast when it is saved, edited, imported or synced in, a
+// badge on its row and a line in the detail that opens the other drive. Nothing is stored; it is worked out each time.
+function driveSpan(s){const a=Date.parse(s&&s.startTime),d=Number(s&&s.duration)||0;return Number.isFinite(a)&&d>0?[a,a+d*60000]:null;}
+function overlapMap(list=sessions){
+  const sp=list.map(s=>({s,r:driveSpan(s)})).filter(x=>x.r).sort((a,b)=>a.r[0]-b.r[0]),m=new Map();
+  for(let i=0;i<sp.length;i++)for(let j=i+1;j<sp.length&&sp[j].r[0]<sp[i].r[1];j++){
+    const a=sp[i],b=sp[j],ov=Math.min(a.r[1],b.r[1])-b.r[0],short=Math.min(a.r[1]-a.r[0],b.r[1]-b.r[0]);
+    if(ov*2>short){if(!m.has(a.s.id))m.set(a.s.id,b.s);if(!m.has(b.s.id))m.set(b.s.id,a.s);}
+  }
+  return m;
+}
+function warnOverlaps(ids){
+  const m=overlapMap(),hit=[...new Set(ids)].filter(id=>m.has(id));
+  if(hit.length===1){const o=m.get(hit[0]);toast(`This drive overlaps your ${fmtDate(o.startTime)} ${fmtTime(o.startTime)} drive. If two phones logged it, delete one in History.`);}
+  else if(hit.length)toast(`${hit.length} drives overlap others. Two phones may have logged the same drive: check History.`);
+  return hit.length;
+}
+function detailOverlapHTML(s){
+  const o=overlapMap().get(s.id);if(!o)return'';
+  return`<div class="detail-item overlap-note" id="d-overlap" style="grid-column:1/-1"><div class="di-label">⚠ Overlaps another drive</div><div class="di-val">More than half of this drive overlaps your ${fmtDate(o.startTime)} ${fmtTime(o.startTime)} drive (${fmtDur(o.duration)}). If two phones logged the same drive, delete one; your hours count both until then. <button class="btn-outline" data-click="openDrive" data-arg="${esc(o.id)}">Open that drive</button></div></div>`;
+}
+function sessionRowHTML(s, showSwipeDelete=true, ovm=null){
   const addr=s.startLocation?.city||s.startLocation?.address||(s.supervisor?'Drive with '+s.supervisor:(s.isNight?'Night drive':'Day drive'));
   const now=new Date(),sessionDate=new Date(s.startTime);
   const daysAgo=(now-sessionDate)/(1000*60*60*24);
@@ -3410,6 +3435,7 @@ function sessionRowHTML(s, showSwipeDelete=true){
       <div class="s-meta">${fmtDate(s.startTime)} · ${fmtTime(s.startTime)}${s.supervisor?' · 👤 '+esc(s.supervisor):''}${s.weather?' · <span class="nowrap">'+wxEmoji(s.weather.code)+' '+esc(s.weather.temp)+'°F</span>':''}</div>
       ${s.tags&&s.tags.length?`<div class="session-tags">${s.tags.map(t=>`<span class="session-tag">${esc(tagLabel(t))}</span>`).join('')}</div>`:''}
       ${s.approval?`<div class="session-tags">${approvalBadgeHTML(s)}</div>`:''}
+      ${ovm&&ovm.has(s.id)?'<div class="session-tags"><span class="appr-badge edited overlap-badge">⚠ Overlaps another drive</span></div>':''}
     </div>
     <div class="s-dur">${fmtDur(s.duration)}</div>
     ${showSwipeDelete?`<div class="swipe-delete-bg">🗑 Delete</div>`:''}
@@ -4061,6 +4087,7 @@ async function stopDrive({auto=false,endAt=null}={}){
   sessions.push(s);
   if(coach){setCoaching(s.id,{brakes:coach.brakes|0,starts:coach.starts|0,at:s.endTime});coachNote=s.id;}
   if(onSessionsChanged())toast('Drive saved! 🎉');   // saves, checks milestones and queues the sync push
+  warnOverlaps([s.id]);
   navigate('home');
   // Progress ring heartbeat — celebrates the new drive being added
   setTimeout(()=>{const ring=document.querySelector('.ring-wrap');if(ring){ring.classList.add('ring-pulse');setTimeout(()=>ring.classList.remove('ring-pulse'),600);}},380);
@@ -4080,6 +4107,7 @@ async function stopDrive({auto=false,endAt=null}={}){
 // HISTORY
 // ═══════════════════════════════════════════════════
 function renderHistory(){
+  const ovm=overlapMap();   // B48
   const SORTS={newest:(a,b)=>new Date(b.startTime)-new Date(a.startTime),oldest:(a,b)=>new Date(a.startTime)-new Date(b.startTime),longest:(a,b)=>(b.duration||0)-(a.duration||0),shortest:(a,b)=>(a.duration||0)-(b.duration||0),farthest:(a,b)=>(b.distance||0)-(a.distance||0)};
   const sorted=[...sessions].sort(SORTS[historySort]||SORTS.newest);
   let filtered=sorted;
@@ -4102,7 +4130,7 @@ function renderHistory(){
       <span class="month-header-label">${month}</span>
       <span class="month-header-total">${list.length} drive${list.length!==1?'s':''} · ${monthHrs.toFixed(1)} hrs</span>
     </div>
-    <div class="card">${list.map(s=>sessionRowHTML(s,true)).join('')}</div>`;
+    <div class="card">${list.map(s=>sessionRowHTML(s,true,ovm)).join('')}</div>`;
   }).join('');
   const hc=document.getElementById('history-content');
   const oldSearch=hc.querySelector('.history-search');
@@ -4207,6 +4235,7 @@ function showSessionDetail(id){
       ${Number.isFinite(s.avgSpeed)&&s.avgSpeed>0?`<div class="detail-item"><div class="di-label">Avg Speed</div><div class="di-val">${s.avgSpeed.toFixed(0)} mph</div></div>`:''}
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
+      ${detailOverlapHTML(s)}
       <div class="detail-item" id="d-recorded" style="grid-column:1/-1"><div class="di-label">Recorded</div><div class="di-val">${esc(recordedHow(s))}</div></div>
       <div class="detail-item" id="d-night-rule" style="grid-column:1/-1"><div class="di-label">Night rule</div><div class="di-val">${esc(nightRule(s))}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
@@ -4914,9 +4943,11 @@ function importData(){
       if(!data||!Array.isArray(data.sessions))throw new Error('Invalid file');
       const merge=confirm(`Found ${data.sessions.length} sessions.\n\nOK = Merge with existing\nCancel = Replace all data`);
       if(!merge&&!confirm('Replace ALL data with this file? This cannot be undone.'))return;
+      const before=merge?new Set(sessions.map(s=>s.id)):new Set();   // B48: a merge checks only the drives the file added
       const r=applyImport(data,merge?'merge':'replace');
       const skip=r.skipped?` (${r.skipped} skipped)`:'';
       toast(merge?`Merged ${r.added} new sessions${skip}`:`Data replaced: ${r.added} sessions${skip}`);
+      warnOverlaps(sessions.map(s=>s.id).filter(id=>!before.has(id)));
     }catch(err){toast('Import failed: '+err.message);}
   };
   input.click();
@@ -5504,6 +5535,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
   {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},
   {date:'2026-12-08',asked:'A Vermont log',text:'Print your drives in the layout of the VT VN-210 log sheet. Vermont night now starts 30 minutes after sunset and ends 30 minutes before sunrise, as the form says.'},
   {date:'2026-12-08',asked:'A North Carolina log',text:'Print your drives in the layout of the NC DL-4A log, with weeks over 10 hours flagged.'},
@@ -5513,9 +5545,6 @@ const WHATS_NEW=[
   {date:'2026-12-07',asked:'Moving from RoadReady',text:'Help explains how to carry your RoadReady hours over (see “Moving from RoadReady” below).'},
   {date:'2026-12-07',asked:'The screen went dark mid-drive',text:'The screen now stays awake after you switch apps and come back during a drive.'},
   {date:'2026-12-06',asked:'Let my parent sign off drives',text:'A parent can approve each drive from the parent link; approved drives show a badge.'},
-  {date:'2026-12-06',asked:'Two teens, one phone',text:'Add a second driver in Settings; each keeps their own drives, sync code and parent link.'},
-  {date:'2026-12-05',asked:'Tips on smoother driving',text:'Optional smoothness coaching counts hard brakes and starts, on this phone only.'},
-  {date:'2026-12-04',asked:'Hours from before the app',text:'Add hours logged before ReadyToRoll in Settings; they count toward your goal.'},
 ];
 function whatsNewHTML(){
   return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
@@ -5576,6 +5605,7 @@ function saveManualDrive(){
   // A typed name that matches no supervisor joins the list; the drive keeps its id and the typed strings
   const sup=supervisorFor(supervisor,supervisorLicense);
   const supId=sup?{supervisorId:sup.id}:{};
+  let savedId;
   if(editingSessionId){
     const idx=sessions.findIndex(x=>x.id===editingSessionId);
     const {supervisorId:_oldSup,...existing}=sessions[idx];
@@ -5589,14 +5619,17 @@ function saveManualDrive(){
       startLocation,timeUnknown:!startVal,...(moved?{timesEdited:true}:{}),
       notes,updatedAt:new Date().toISOString()},dnMode);
     toast('Drive updated');
+    savedId=editingSessionId;
   } else {
-    sessions.push(applyNightSplit({id:genId(),startTime,endTime,duration,supervisor,supervisorLicense,...supId,tags,
+    savedId=genId();
+    sessions.push(applyNightSplit({id:savedId,startTime,endTime,duration,supervisor,supervisorLicense,...supId,tags,
       startLocation:location?{lat:null,lng:null,city:location,address:location}:null,
       endLocation:null,weather:null,route:[],distance:0,notes,manual:true,...(startVal?{}:{timeUnknown:true})},dnMode));
     if(sup)rememberSupervisor(sup.id);
     toast('Drive added');
   }
   onSessionsChanged();closeManualModal();
+  warnOverlaps([savedId]);
 }
 
 // ═══════════════════════════════════════════════════
@@ -5814,6 +5847,7 @@ function toggleGoalCard(){
 }
 function setHueFrom(el,fn){fn(+el.value);el.setAttribute('aria-valuetext',hueToColorName(+el.value));}
 const ACTIONS={
+  openDrive:el=>{if(sessions.some(x=>x.id===el.dataset.arg))showSessionDetail(el.dataset.arg);},
   // static markup: header, modals, onboarding, quick add
   navigate:el=>navigate(el.dataset.arg),
   openHelp:el=>openHelp(el.dataset.arg), closeHelp:()=>closeHelp(),
