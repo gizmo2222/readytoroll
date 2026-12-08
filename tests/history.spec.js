@@ -318,12 +318,13 @@ test('print rows label day and night drives and cut notes at 40 characters', asy
   const html = await page.evaluate(() => window.__printed.join(''));
   const rows = html.split('<tbody>')[1].split('</tbody>')[0].split('</tr>').filter(r => r.includes('<td>'))
     .map(r => [...r.matchAll(/<td>([^<]*)<\/td>/g)].map(m => m[1]));
-  const byNotes = rows.find(r => r[9].startsWith('xxx'));   // r[8] is Recorded (B44)
-  const night = rows.find(r => !r[9].startsWith('xxx'));
+  const byNotes = rows.find(r => r[10].startsWith('xxx'));   // r[8] is the night rule (B45), r[9] Recorded (B44)
+  const night = rows.find(r => !r[10].startsWith('xxx'));
   expect(byNotes[5]).toBe('Day');
   expect(night[5]).toMatch(/^Night/);
-  expect(byNotes[9]).toBe('x'.repeat(40));
-  expect(byNotes[8]).toBe('Timer');
+  expect(byNotes[10]).toBe('x'.repeat(40));
+  expect(byNotes[9]).toBe('Timer');
+  expect(byNotes[8]).toBe('Whole drive');
 });
 
 test('print log with zero drives still prints headers, zero totals and an empty table', async ({ page }) => {

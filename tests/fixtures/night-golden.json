@@ -1,0 +1,18 @@
+{
+  "_about": "B45: every stored session shape ReadyToRoll has written, with day and night minutes pinned in tests/night-golden.spec.js. Add a shape when the format changes; never edit an expected value to make a test pass.",
+  "sessions": [
+    { "id": "g-legacy-night", "startTime": "2025-03-01T20:00:00.000Z", "endTime": "2025-03-01T21:00:00.000Z", "duration": 60, "isNight": true, "distance": 12 },
+    { "id": "g-legacy-day", "startTime": "2025-03-02T20:00:00.000Z", "endTime": "2025-03-02T20:45:00.000Z", "duration": 45, "isNight": false },
+    { "id": "g-legacy-bare", "startTime": "2025-03-03T20:00:00.000Z", "duration": 30 },
+    { "id": "g-split-nosrc", "startTime": "2025-11-01T00:30:00.000Z", "endTime": "2025-11-01T01:30:00.000Z", "duration": 60, "nightMin": 25, "isNight": false },
+    { "id": "g-sun-ca", "startTime": "2026-10-02T01:30:00.000Z", "endTime": "2026-10-02T02:30:00.000Z", "duration": 60, "nightMin": 41, "nightSrc": "sun", "isNight": true },
+    { "id": "g-sun-offset", "startTime": "2026-10-02T01:30:00.000Z", "endTime": "2026-10-02T02:30:00.000Z", "duration": 60, "nightMin": 11, "nightSrc": "sun", "nightOffsetMin": 30, "isNight": false },
+    { "id": "g-sun-gps", "startTime": "2026-06-15T03:00:00.000Z", "endTime": "2026-06-15T04:30:00.000Z", "duration": 90, "nightMin": 60, "nightSrc": "sun", "isNight": true, "route": [[47.61, -122.33, 1781492400000], [47.62, -122.34, 1781496000000]] },
+    { "id": "g-manual-night", "startTime": "2026-07-01T18:00:00.000Z", "duration": 50, "nightMin": 50, "nightSrc": "manual", "isNight": true, "manual": true },
+    { "id": "g-manual-day", "startTime": "2026-07-02T04:00:00.000Z", "duration": 40, "nightMin": 0, "nightSrc": "manual", "isNight": false, "quick": true },
+    { "id": "g-over", "startTime": "2026-07-03T18:00:00.000Z", "duration": 20, "nightMin": 35, "isNight": true },
+    { "id": "g-string", "startTime": "2026-07-04T18:00:00.000Z", "duration": 30, "nightMin": "15", "isNight": true },
+    { "id": "g-negative", "startTime": "2026-07-05T18:00:00.000Z", "duration": 30, "nightMin": -5, "isNight": false },
+    { "id": "g-nodur", "startTime": "2026-07-06T18:00:00.000Z", "nightMin": 10, "isNight": true }
+  ]
+}
