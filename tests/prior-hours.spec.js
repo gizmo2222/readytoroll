@@ -84,3 +84,18 @@ test('starting hours alone can complete the goal for the certificate', async ({ 
   expect(c.totalHours).toBeCloseTo(50, 6);
   expect(c.metAt).toBeTruthy();
 });
+
+test('B43: Settings and Help explain moving from RoadReady into the starting hours', async ({ page }) => {
+  await openApp(page, { settings: { state: 'NV' }, sessions: [] });
+  await page.evaluate(() => navigate('settings'));
+  const line = page.locator('#prior-card #prior-roadready');
+  await expect(line).toContainText('Moving from RoadReady?');
+  await expect(line).toContainText('Log tab');
+  await expect(line).toContainText('Export Driving Report');
+  await expect(line).toContainText('keep the PDF');
+  await page.evaluate(() => openHelp());
+  const help = page.locator('#help-modal #help-roadready');
+  await expect(help).toBeVisible();
+  await expect(help).toContainText('Settings → Hours logged before ReadyToRoll');
+  await expect(help).toContainText('Keep the RoadReady PDF');
+});

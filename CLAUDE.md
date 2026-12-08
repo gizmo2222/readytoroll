@@ -45,7 +45,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (463 tests; under a minute; it starts its own server on port 4173).
+Run the suite (464 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell
