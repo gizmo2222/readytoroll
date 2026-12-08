@@ -254,3 +254,42 @@ test('Nevada form starts a new sheet after 20 lines and carries the earlier shee
   await page.evaluate(() => navigate('settings'));
   await expect(page.locator('#print-form-btn')).toHaveText('Print DLD-130');
 });
+
+// North Carolina DL-4A (B41): day, night and total per drive with the supervisor's name and licence; weeks over 10 hours flagged.
+test('North Carolina form prints DL-4A with day, night and total time, supervisors and the 10-hours-a-week cap', async ({ page }) => {
+  const drives = [
+    sess({ id: 'n1', startTime: '2026-10-05T19:00:00.000Z', duration: 300, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat <b>Parent</b>', supervisorLicense: 'NC 123456' }),
+    sess({ id: 'n2', startTime: '2026-10-06T19:00:00.000Z', duration: 300, nightSrc: 'manual', nightMin: 45, isNight: true, supervisor: 'Pat', supervisorLicense: 'NC 123456' }),
+    sess({ id: 'n3', startTime: '2026-10-08T19:00:00.000Z', duration: 60, supervisor: 'Gran', supervisorLicense: '' }),
+    sess({ id: 'n4', startTime: '2026-10-12T19:00:00.000Z', duration: 60, supervisor: 'Gran', supervisorLicense: 'VA 9' }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'NC', driverName: 'Jo <i>Ray</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>DL-4A', 'Level 2 Limited Provisional Driver License', 'at least 60 hours', 'no more than 10 hours a week',
+    'licence for at least five years', "Customer's DL number", 'in accordance with N.C. G.S. 20-11(d)', "Supervising driver's signature",
+    'falsified', 'Supervising driver&#39;s DL (number and state)', 'DL-4A.pdf', 'It is not the official form', 'Jo &lt;i&gt;Ray&lt;/i&gt;'])
+    expect(html.replace(/'/g, '&#39;')).toContain(s.replace(/'/g, '&#39;'));
+  const log = html.split('<table class="form-table nc-log">')[1];
+  expect(tbodyRows(log)).toEqual([
+    ['10/05/2026', '5 h 0 m', '0 h 0 m', '5 h 0 m', 'Pat &lt;b&gt;Parent&lt;/b&gt;', 'NC 123456'],
+    ['10/06/2026', '4 h 15 m', '0 h 45 m', '5 h 0 m', 'Pat', 'NC 123456'],
+    ['10/08/2026', '1 h 0 m', '0 h 0 m', '1 h 0 m', 'Gran', ''],
+    ['10/12/2026', '1 h 0 m', '0 h 0 m', '1 h 0 m', 'Gran', 'VA 9'],
+  ]);
+  expect(html).toContain('<td class="num" id="nc-day">11 h 15 m</td>');
+  expect(html).toContain('<td class="num" id="nc-night">0 h 45 m</td>');
+  expect(html).toContain('<td class="num" id="nc-grand">12 h 0 m</td>');
+  expect(html).toContain('1 week has more than 10 hours logged. Counting at most 10 hours a week gives 11 h 0 m.');
+  expect(html).toContain('1 drive has no supervisor licence number');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+});
+
+test('North Carolina form with no drives has zero totals, no week warning, and the Settings button', async ({ page }) => {
+  await openApp(page, { settings: { state: 'NC' }, sessions: [] });
+  const html = await printForm(page);
+  expect(html).toContain('<td class="num" id="nc-grand">0 h 0 m</td>');
+  expect(html).not.toContain('nc-week');
+  expect(html).not.toContain('nc-prior');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print DL-4A');
+});
