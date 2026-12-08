@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AN3mhV2JIoP5bNv091kFSgktu6JkWeVMzwbLI7oVkh8=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-i8ULkPGFRehg41J70kyf1cF3wyVqoOk9ZUJLILlq49s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5068,6 +5068,27 @@ function mePagesHTML(rows){
   <tbody>${body}</tbody></table>`;
   }).join('');
 }
+// Wisconsin HS-303 (B41): 16 lines on page 1 and 12 on page 2, which ends with the day and night sub-totals
+// and the day + night total; further copies take later drives. Environment from the road tags, weather from
+// the recorded weather (or the rain and snow tags), mentor QI for a pro lesson; roadway and the rest are left blank.
+const WI_PAGES=[16,12];
+function wiEnv(s){return(s.tags||[]).map(x=>({city:'City',highway:'Highway',rural:'Rural',parking:'Parking lot'})[x]).filter(Boolean).join(', ');}
+function wiWeather(s){const c=s.weather?.code;if(c!=null&&WX_DESC[c])return WX_DESC[c];const t=s.tags||[];return t.includes('snow')?'Snow':t.includes('rain')?'Rain':'';}
+function wiPagesHTML(rows){
+  const pages=[];
+  for(let i=0,k=0;i<rows.length||pages.length%2||!pages.length;k++){const n=WI_PAGES[k%2];pages.push(rows.slice(i,i+n));i+=n;}
+  return pages.map((pg,k)=>{
+    const body=pg.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)} ${fmtFormTime(r.s.startTime)}</td><td>${wiEnv(r.s)}</td><td>${esc((r.s.notes||'').substring(0,60))}</td><td>${wiWeather(r.s)}</td><td></td>`+
+      `<td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td><td>${(r.s.tags||[]).includes('lesson')?'QI':''}</td><td></td></tr>`).join('');
+    const t=k%2?formSum(pages[k-1].concat(pg)):null;
+    return`<h2${k?' class="page-break"':''}>Copy ${Math.floor(k/2)+1}, page ${k%2+1}</h2>
+  <table class="form-table wi-log"><thead><tr><th rowspan="2">Date &amp; time</th><th rowspan="2">Driving environment</th><th rowspan="2">Driving skills practiced</th><th colspan="2">Conditions</th><th colspan="2">Driving time</th><th rowspan="2">Mentor (P, PD, QI)</th><th rowspan="2">Mentor initials</th></tr>
+  <tr><th>Weather</th><th>Roadway</th><th>Day</th><th>Night</th></tr></thead>
+  <tbody>${body}</tbody>${t?`
+  <tfoot><tr><td colspan="5"><strong>Sub-totals</strong></td><td class="num">${fmtHM(t.day)}</td><td class="num">${fmtHM(t.night)}</td><td colspan="2"></td></tr>
+  <tr><td colspan="5"><strong>Total hours</strong> (day + night)</td><td colspan="2" class="num">${fmtHM(t.total)}</td><td colspan="2"></td></tr></tfoot>`:''}</table>`;
+  }).join('');
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5320,6 +5341,25 @@ const FORMS={
   <table class="form-table ne-log"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Supervising adult</th><th>Licence number</th><th>Day</th><th>Sunset to sunrise</th></tr></thead>
   <tbody>${body}</tbody>
   <tfoot><tr><td colspan="5"><strong>Totals</strong> (<span id="ne-total">${fmtHM(t.total)}</span>) — at least 50 hours, 10 between sunset and sunrise</td><td class="num">${fmtHM(t.day)}</td><td class="num" id="ne-night">${fmtHM(t.night)}</td></tr></tfoot></table>`;
+    }},
+  WI:{code:'HS-303',rev:'7/2021',button:'Print HS-303',title:'Wisconsin Graduated Driver Licensing Supervised Driving Log',
+    url:'https://wisconsindot.gov/Documents/dmv/shared/hs303.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings),qi=rows.filter(r=>(r.s.tags||[]).includes('lesson')).reduce((a,r)=>a+r.total,0);
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Wisconsin Department of Transportation</p>
+  <div class="ff-grid">${formField('Student',settings.driverName)}</div>
+  <p>Parents must certify that their student has had at least 50 hours of supervised driving, at least 10 of them at night. This log is for keeping track of driving time and experience. Each hour driven with a qualified instructor may count as 2 hours, for at most 5 instructor hours; the totals here count every hour once.</p>
+  <p>Mentor: P = parent, PD = parent designee, QI = qualified instructor. Drives tagged as a pro lesson are marked QI; write P or PD and the mentor's initials on the other lines, and the roadway (dry, wet, icy).</p>
+  ${missingNotesNote(rows).replace('id="vt-skills"','id="wi-skills"')}
+  ${wiPagesHTML(rows)}
+  ${p.total>0?`<p class="form-warn" id="wi-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log.</p>`:''}
+  <table class="form-table"><tbody>
+  <tr><td>Day</td><td class="num" id="wi-day">${fmtHM(t.day)}</td></tr>
+  <tr><td>Night (at least 10 hours)</td><td class="num" id="wi-night">${fmtHM(t.night)}</td></tr>
+  <tr><td><strong>Total hours, day + night</strong> (at least 50)</td><td class="num" id="wi-total">${fmtHM(t.total)}</td></tr>
+  ${qi?`<tr><td>Of which with a qualified instructor (QI)</td><td class="num" id="wi-qi">${fmtHM(qi)}</td></tr>`:''}
+  </tbody></table>`;
     }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
@@ -5595,7 +5635,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
-  {date:'2026-12-08',asked:'A Nebraska form',text:'Print the NE 50-hour certification for your POP, with a supporting log of every drive.'},
+  {date:'2026-12-08',asked:'Nebraska and Wisconsin forms',text:'Print the NE 50-hour certification with a supporting log, and the WI HS-303 supervised driving log.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
   {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},
