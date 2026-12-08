@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-gJr9O5q2XmlpCcNz7fzE9+zF+5dZdhN+Dbm5WHxwyiA=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EYFfVShsXm6nCGhqoicROzTeyksUxEdsj+aPIy5BcXc=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -913,7 +913,7 @@ const STATE_REQS = {
   "TN":{name:"Tennessee",total:50,night:10,handbookUrl:"https://www.tn.gov/content/dam/tn/safety/documents/DL_Manual.pdf"},
   "TX":{name:"Texas",total:30,night:10,categories:[{tag:"observation",hours:7,label:"In-car observation"},{tag:"instruction",hours:7,label:"Behind-the-wheel instruction"}],note:"Parent-taught driver ed also needs 7 hrs in-car observation and 7 hrs behind-the-wheel instruction; tag those drives so they count on their own",handbookUrl:"https://www.dps.texas.gov/Internetforms/Forms/DL-7.pdf"},
   "UT":{name:"Utah",total:40,night:10,handbookUrl:"https://dld.utah.gov/wp-content/uploads/Driver-Handbook.pdf"},
-  "VT":{name:"Vermont",total:40,night:10,handbookUrl:"https://dmv.vermont.gov/sites/dmv/files/documents/VN-007-Drivers_Manual.pdf"},
+  "VT":{name:"Vermont",total:40,night:10,nightOffsetMin:30,note:"Night hours start 30 minutes after sunset and end 30 minutes before sunrise",handbookUrl:"https://dmv.vermont.gov/sites/dmv/files/documents/VN-007-Drivers_Manual.pdf"},
   "VA":{name:"Virginia",total:45,night:15,handbookUrl:"https://www.dmv.virginia.gov/sites/default/files/forms/dmv39.pdf"},
   "WA":{name:"Washington",total:50,night:10,handbookUrl:"https://dol.wa.gov/media/pdf/4745/driver-guidepdf"},
   "WV":{name:"West Virginia",total:50,night:10,handbookUrl:"https://transportation.wv.gov/DMV/DMVFormSearch/Drivers_Licensing_Handbook_web.pdf"},
@@ -4922,6 +4922,11 @@ function missingLicenseNote(rows){
   return n?`<p class="form-warn">${n} drive${n===1?' has':'s have'} no supervisor licence number. Add it in History or write it in before signing.</p>`:'';
 }
 
+function missingNotesNote(rows){
+  const n=rows.filter(r=>!(r.s.notes||'').trim()).length;
+  return n?`<p class="form-warn" id="vt-skills">${n} drive${n===1?' has':'s have'} no notes, so ${n===1?'its skills practiced box is':'their skills practiced boxes are'} blank. Add notes in History or write the skills in by hand.</p>`:'';
+}
+
 // Colorado DR 2324 (B41): 13 drives a sheet, each sheet with its own totals; the grand totals and the one
 // signature go on the last sheet only, as the form says. Verifier's initials are left for the adult to write.
 const CO_PER_SHEET=13;
@@ -4975,6 +4980,21 @@ function nvSheetsHTML(rows){
     before+=sa+sb;
   }
   return sheets.join('');
+}
+// Vermont VN-210 (B41): a booklet with three log columns (25, 24 and 6 lines), then "additional sheets" of
+// 25 lines. Each line: date, time of day, skills practiced, driving environment, duration, provider's initials.
+// Environment comes from the road and weather tags plus day or night (the form's sample: "City - Daytime").
+const VT_COLS=[25,24,6],VT_EXTRA=25;
+function vtEnv(r){
+  const t=(r.s.tags||[]).map(x=>({city:'City',highway:'Highway',rural:'Rural',parking:'Parking lot',rain:'Rain',snow:'Snow'})[x]).filter(Boolean);
+  return(t.length?t.join(', ')+' - ':'')+(r.night&&r.day?'Day and night':r.night?'Nighttime':'Daytime');
+}
+function vtTable(rows,title,cls){
+  const t=formSum(rows),body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td>${fmtFormTime(r.s.startTime)}</td><td>${esc((r.s.notes||'').substring(0,60))}</td><td>${vtEnv(r)}</td><td class="num">${r.total} min</td><td></td></tr>`).join('');
+  return`<h2>${title}</h2>
+  <table class="form-table ${cls}"><thead><tr><th>Date</th><th>Time of day</th><th>Skills practiced</th><th>Driving environment</th><th>Practice duration</th><th>Initials of provider</th></tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="4"><strong>Total practice time of ${title}</strong></td><td class="num">${fmtHM(t.total)}</td><td></td></tr></tfoot></table>`;
 }
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
@@ -5182,6 +5202,38 @@ const FORMS={
   <tr><td><strong>Grand total</strong> (at least 60 hours)</td><td class="num">${fmtHM(t.total)}</td></tr>
   </tbody></table>
   <p>Write the state after each supervising driver's licence number if it is not there.</p>`;
+    }},
+  VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
+    url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
+    render(f){
+      const rows=formDrives(),p=priorOf(settings),cols=[],extra=[];
+      let i=0;VT_COLS.forEach(n=>{cols.push(rows.slice(i,i+n));i+=n;});
+      for(;i<rows.length;i+=VT_EXTRA)extra.push(rows.slice(i,i+VT_EXTRA));
+      const c=cols.map(formSum),x=formSum(extra.flat()),g=formSum(rows);
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">Vermont Department of Motor Vehicles, 120 State Street, Montpelier, Vermont 05603</p>
+  <div class="ff-grid">${formField('Name (last, first, middle)',settings.driverName)}${formField('Mailing address (street, road or PO box)')}${formField('City')}</div>
+  <div class="ff-grid">${formField('Date of birth')}${formField("Learner's permit number")}${formField('Date permit issued')}</div>
+  <p>Hand this log in to the DMV when you apply for a Junior Driver's License. The adult who gave each practice drive initials its line. You need at least 40 hours of practice behind the wheel, at least 10 of them at night; night is from 30 minutes after sunset to 30 minutes before sunrise.</p>
+  ${missingNotesNote(rows)}
+  ${vtTable(cols[0],'Column 1','vt-col')}
+  ${vtTable(cols[1],'Column 2','vt-col')}
+  ${vtTable(cols[2],'Column 3','vt-col')}
+  ${extra.map((sh,k)=>vtTable(sh,`Additional sheet ${k+1}`,'vt-extra')).join('')}
+  ${p.total>0?`<p class="form-warn" id="vt-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add those sheets' practice time before signing.</p>`:''}
+  <table class="form-table"><tbody>
+  <tr><td>Total practice time of Column 3</td><td class="num" id="vt-c3">${fmtHM(c[2].total)}</td></tr>
+  <tr><td>Combined practice time of Columns 1 &amp; 2</td><td class="num" id="vt-c12">${fmtHM(c[0].total+c[1].total)}</td></tr>
+  <tr><td>Total practice time of any additional sheets</td><td class="num" id="vt-extra">${fmtHM(x.total)}</td></tr>
+  <tr><td><strong>Grand total of practice time</strong> (Columns 1, 2 and 3, and any additional sheets)</td><td class="num" id="vt-grand">${fmtHM(g.total)}</td></tr>
+  <tr><td>Of which at night (at least 10 hours)</td><td class="num" id="vt-night">${fmtHM(g.night)}</td></tr>
+  </tbody></table>
+  <h2>To be completed by the parent or guardian</h2>
+  <p class="attest">To the best of your knowledge, has your child ever been convicted of any motor vehicle or driving offenses? &#9744; Yes &#9744; No. If yes, which offense(s): ______________________________</p>
+  <p class="attest">Do you certify that your child has received a minimum of 40 additional hours of practice behind the wheel, with at least 10 hours being nighttime driving? &#9744; Yes &#9744; No. If no, the applicant is not eligible for a Junior Driver's License until they have completed the required driving practice.</p>
+  <p>Statements and warrants herein are certified under penalty of 23 VSA §202 and §203.</p>
+  <div class="sig"><div class="sig-line">Printed name of parent/guardian</div><div class="sig-line">Parent/guardian license #</div></div>
+  <div class="sig"><div class="sig-line">Signature of parent/guardian</div><div class="sig-line">Date signed</div></div>`;
     }},
 };
 
@@ -5425,6 +5477,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'A Vermont log',text:'Print your drives in the layout of the VT VN-210 log sheet. Vermont night now starts 30 minutes after sunset and ends 30 minutes before sunrise, as the form says.'},
   {date:'2026-12-08',asked:'A North Carolina log',text:'Print your drives in the layout of the NC DL-4A log, with weeks over 10 hours flagged.'},
   {date:'2026-12-08',asked:'Why is this drive night?',text:'Each drive now says how its night time was counted: the sun at your GPS start, the state centre, or set by hand.'},
   {date:'2026-12-07',asked:'Colorado and Nevada forms',text:'Print the CO DR 2324 and NV DLD-130 logs, page totals included.'},

@@ -293,3 +293,52 @@ test('North Carolina form with no drives has zero totals, no week warning, and t
   await page.evaluate(() => navigate('settings'));
   await expect(page.locator('#print-form-btn')).toHaveText('Print DL-4A');
 });
+
+test('Vermont form prints VN-210 columns of 25, 24 and 6 lines with environment, minutes and the parent certification', async ({ page }) => {
+  const drives = [
+    sess({ id: 'v1', startTime: '2026-10-05T14:00:00.000Z', duration: 30, nightSrc: 'manual', nightMin: 0, tags: ['city'], notes: 'Hill <b>starts</b>' }),
+    sess({ id: 'v2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 60, isNight: true, tags: ['highway', 'rain', 'confident'] }),
+    sess({ id: 'v3', startTime: '2026-10-07T22:30:00.000Z', duration: 90, nightSrc: 'manual', nightMin: 40, tags: ['parking'] }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'VT', driverName: 'Al <i>Fox</i>', priorTotal: 2, priorNight: 1 }, sessions: drives });
+  expect(await page.evaluate(() => getReqs().nightOffsetMin)).toBe(30);
+  const html = await printForm(page);
+  for (const s of ['<title>VN-210', 'Driving Practice Log Sheet', 'Montpelier', "Learner&#39;s permit number", 'at least 40 hours',
+    '30 minutes after sunset', 'Column 1', 'Column 2', 'Column 3', 'Initials of provider', '23 VSA §202 and §203',
+    'convicted of any motor vehicle', 'Parent/guardian license #', 'VN-210-Driving_Practice_Log_Sheet.pdf', 'It is not the official form', 'Al &lt;i&gt;Fox&lt;/i&gt;'])
+    expect(html.replace(/'/g, '&#39;')).toContain(s.replace(/'/g, '&#39;'));
+  const col1 = html.split('<table class="form-table vt-col">')[1];
+  expect(tbodyRows(col1)).toEqual([
+    ['10/05/2026', '7:00 AM', 'Hill &lt;b&gt;starts&lt;/b&gt;', 'City - Daytime', '30 min', ''],
+    ['10/06/2026', '4:00 PM', '', 'Highway, Rain - Nighttime', '60 min', ''],
+    ['10/07/2026', '3:30 PM', '', 'Parking lot - Day and night', '90 min', ''],
+  ]);
+  expect(html).not.toContain('<table class="form-table vt-extra">');
+  expect(html).toContain('<td class="num" id="vt-c12">3 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="vt-c3">0 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="vt-grand">3 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="vt-night">1 h 40 m</td>');
+  expect(html).toContain('2 drives have no notes');
+  expect(html).toContain('2.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print VN-210');
+});
+
+test('Vermont form fills Column 1, 2 and 3 in order, then additional sheets of 25 with their own total', async ({ page }) => {
+  const drives = Array.from({ length: 60 }, (_, i) => sess({ id: 'w' + i, startTime: new Date(Date.UTC(2026, 6, 1 + i, 15)).toISOString(),
+    duration: 10, nightSrc: 'manual', nightMin: 0, notes: 'd' + i }));
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'VT' }, sessions: drives });
+  const html = await printForm(page);
+  const cols = html.split('<table class="form-table vt-col">').slice(1).map(tbodyRows);
+  expect(cols.map(c => c.length)).toEqual([25, 24, 6]);
+  expect(cols[0][0][2]).toBe('d0');
+  expect(cols[2][5][2]).toBe('d54');
+  const extra = html.split('<table class="form-table vt-extra">').slice(1).map(tbodyRows);
+  expect(extra.map(c => c.length)).toEqual([5]);
+  expect(html).toContain('Additional sheet 1');
+  expect(html).toContain('<td class="num" id="vt-c12">8 h 10 m</td>');
+  expect(html).toContain('<td class="num" id="vt-c3">1 h 0 m</td>');
+  expect(html).toContain('<td class="num" id="vt-extra">0 h 50 m</td>');
+  expect(html).toContain('<td class="num" id="vt-grand">10 h 0 m</td>');
+  expect(html).not.toContain('vt-skills');
+});
