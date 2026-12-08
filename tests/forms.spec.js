@@ -567,3 +567,52 @@ test('New Jersey form prints the BA-CSD certification, the suspension warning an
   await page.evaluate(() => navigate('settings'));
   await expect(page.locator('#print-form-btn')).toHaveText('Print BA-CSD');
 });
+
+test('Kentucky form prints the day and night records with dates, time and blank initials, both signatures and the KSP block', async ({ page }) => {
+  const drives = [
+    sess({ id: 'k1', startTime: '2026-10-05T14:00:00.000Z', duration: 75, nightSrc: 'manual', nightMin: 0, supervisor: 'Pat' }),
+    sess({ id: 'k2', startTime: '2026-10-06T23:00:00.000Z', duration: 60, nightSrc: 'manual', nightMin: 45, isNight: true }),
+    sess({ id: 'k3', startTime: '2026-10-08T03:00:00.000Z', duration: 30, nightSrc: 'manual', nightMin: 30, isNight: true }),
+  ];
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'KY', driverName: 'Al <i>Fox</i>', priorTotal: 3, priorNight: 1 }, sessions: drives });
+  const html = await printForm(page);
+  for (const s of ['<title>Kentucky Practice Driving Log', 'Applicant: Al &lt;i&gt;Fox&lt;/i&gt;', 'Kentucky State Police license examiner before the skills test',
+    '60 hours of driving practice, 10 of them at night', 'Day driving record (50 hours mandatory)', 'Night driving record (10 hours mandatory)',
+    'this practice-driving log is correct', "Applicant's signature", 'Parent/guardian signature', 'documented 60 hours of driving', 'KSP license examiner',
+    'Practice-Driving-Log-03-25.pdf', 'It is not the official form'])
+    expect(html).toContain(s);
+  expect(tbodyRows(html.split('<table class="form-table ky-day">')[1])).toEqual([['10/05/2026', '1 h 15 m', ''], ['10/06/2026', '0 h 15 m', '']]);
+  expect(tbodyRows(html.split('<table class="form-table ky-night">')[1])).toEqual([['10/06/2026', '0 h 45 m', ''], ['10/07/2026', '0 h 30 m', '']]);
+  expect(html).toContain('<td class="num" id="ky-day-total">1 h 30 m</td>');
+  expect(html).toContain('<td class="num" id="ky-night-total">1 h 15 m</td>');
+  expect(html).toContain('<strong id="ky-total">2 h 45 m</strong>');
+  expect(html).toContain('3.0 h (1.0 at night) were logged before ReadyToRoll');
+  await page.evaluate(() => navigate('settings'));
+  await expect(page.locator('#print-form-btn')).toHaveText('Print KY driving log');
+});
+
+test('Kentucky form puts 32 day lines and 33 night lines a page, with the total on the last page of each record', async ({ page }) => {
+  const drives = [];
+  for (let i = 0; i < 40; i++) drives.push(sess({ id: 'kd' + i, startTime: new Date(Date.UTC(2026, 5, 1 + i, 16)).toISOString(), duration: 60, nightSrc: 'manual', nightMin: i < 35 ? 10 : 0 }));
+  await openApp(page, { clock: new Date('2026-10-20T12:00:00Z'), settings: { state: 'KY', driverName: '' }, sessions: drives });
+  const html = await printForm(page);
+  const day = html.split('<table class="form-table ky-day">').slice(1), night = html.split('<table class="form-table ky-night">').slice(1);
+  expect(day.map(t => tbodyRows(t).length)).toEqual([32, 8]);
+  expect(night.map(t => tbodyRows(t).length)).toEqual([33, 2]);
+  expect(html).toContain('Day driving record (50 hours mandatory), page 2 of 2');
+  expect(html).toContain('Night driving record (10 hours mandatory), page 1 of 2');
+  expect(day[0]).not.toContain('<tfoot>');
+  expect(html).toContain('<td class="num" id="ky-day-total">34 h 10 m</td>');
+  expect(html).toContain('<td class="num" id="ky-night-total">5 h 50 m</td>');
+  expect(html).not.toContain('Applicant:');
+  expect(html).not.toContain('ky-prior');
+});
+
+test('Kentucky form with no drives prints an empty day and night record with zero totals', async ({ page }) => {
+  await openApp(page, { settings: { state: 'KY' }, sessions: [] });
+  const html = await printForm(page);
+  expect(tbodyRows(html.split('<table class="form-table ky-day">')[1])).toEqual([]);
+  expect(tbodyRows(html.split('<table class="form-table ky-night">')[1])).toEqual([]);
+  expect(html).toContain('<td class="num" id="ky-day-total">0 h 0 m</td>');
+  expect(html).toContain('<strong id="ky-total">0 h 0 m</strong>');
+});

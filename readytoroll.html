@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eBCkTh+41neny9uOzuD80qn075IUJHlhDoNHmKepA2g=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VRBbtyHTpQSObI9INI6Ode9J7sqdvhwMxcTig99CeOY=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5120,6 +5120,19 @@ function supportLogHTML(rows,o){
   <tbody>${body}</tbody>
   <tfoot><tr><td colspan="5"><strong>Totals</strong> (<span id="${o.id}-total">${fmtHM(t.total)}</span>) — ${o.rule}</td><td class="num">${fmtHM(t.day)}</td><td class="num" id="${o.id}-night">${fmtHM(t.night)}</td>${o.inclement?`<td class="num" id="${o.id}-wx">${fmtHM(inc)}</td>`:''}</tr></tfoot></table>`;
 }
+// Kentucky Practice Driving Log (B41): a day record of 32 lines (50 hours) and a night record of 33 lines
+// (10 hours), each line a date, amount of driving time and the parent's initials (left blank). A drive with
+// both parts goes on both records. More lines than a page holds go on further copies of that page.
+const KY_DAY=32,KY_NIGHT=33;
+function kyRecordHTML(rows,key,per,title,cls,first){
+  const lines=rows.filter(r=>r[key]>0),pages=[];
+  for(let i=0;i<lines.length||!pages.length;i+=per)pages.push(lines.slice(i,i+per));
+  const t=lines.reduce((a,r)=>a+r[key],0);
+  return pages.map((pg,k)=>`<h2${first&&!k?'':' class="page-break"'}>${title}${pages.length>1?`, page ${k+1} of ${pages.length}`:''}</h2>
+  <table class="form-table ${cls}"><thead><tr><th>Date of driving</th><th>Amount of driving time</th><th>Parent/guardian initials</th></tr></thead>
+  <tbody>${pg.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td class="num">${fmtHM(r[key])}</td><td></td></tr>`).join('')}</tbody>${k===pages.length-1?`
+  <tfoot><tr><td><strong>Total</strong></td><td class="num" id="${cls}-total">${fmtHM(t)}</td><td></td></tr></tfoot>`:''}</table>`).join('');
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5466,6 +5479,22 @@ const FORMS={
   <div class="sig"><div class="sig-line">Print name of parent, guardian, or supervising driver</div><div class="sig-line">Signature of parent, guardian, or supervising driver</div><div class="sig-line">Date</div></div>
   ${supportLogHTML(formDrives(),{id:'nj',night:'Darkness',rule:'at least 50 hours, 10 during darkness'})}`;
     }},
+  KY:{code:'Kentucky Practice Driving Log',rev:'03-25',button:'Print KY driving log',title:'Practice Driving Log',
+    url:'https://drive.ky.gov/Drivers/Documents/Practice-Driving-Log-03-25.pdf',
+    render(f){
+      const rows=formDrives(),t=formSum(rows),p=priorOf(settings);
+      return`<h1>${esc(f.title)}</h1>
+  ${settings.driverName?`<p class="form-sub">Applicant: ${esc(settings.driverName)}</p>`:''}
+  <p>All drivers under the age of 18 must present this driving log to the Kentucky State Police license examiner before the skills test. The applicant and the parent or guardian who certifies the driver training must sign the log. Each 15, 16 or 17 year old driver must have 60 hours of driving practice, 10 of them at night.</p>
+  ${p.total>0?`<p class="form-warn" id="ky-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these records. Add them from that log before signing.</p>`:''}
+  ${kyRecordHTML(rows,'day',KY_DAY,'Day driving record (50 hours mandatory)','ky-day',true)}
+  ${kyRecordHTML(rows,'night',KY_NIGHT,'Night driving record (10 hours mandatory)','ky-night',false)}
+  <p>Day and night together: <strong id="ky-total">${fmtHM(t.total)}</strong>.</p>
+  <p class="attest">By signing below, I certify that this practice-driving log is correct.</p>
+  <div class="sig"><div class="sig-line">Applicant's signature</div><div class="sig-line">Parent/guardian signature</div></div>
+  <p class="attest">The above record has been reviewed by a Kentucky State Police license examiner and shows that the applicant and parent/guardian have documented 60 hours of driving.</p>
+  <div class="sig"><div class="sig-line">KSP license examiner</div><div class="sig-line">Date</div></div>`;
+    }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
     render(f){
@@ -5740,7 +5769,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
-  {date:'2026-12-08',asked:'New York and New Jersey certifications',text:'Print the NY MV-262 or NJ BA-CSD certification of supervised driving, each with a supporting log of your drives; NY adds its driving school table.'},
+  {date:'2026-12-08',asked:'New York, New Jersey and Kentucky forms',text:'Print the NY MV-262 or NJ BA-CSD certification of supervised driving, each with a supporting log of your drives, or the KY practice driving log with its day and night records.'},
   {date:'2026-12-08',asked:'Nebraska, Wisconsin and Michigan forms',text:'Print the NE 50-hour certification, the WI HS-303 log and the Michigan supervised driving log. Michigan night now starts 30 minutes after sunset, as its log says.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
