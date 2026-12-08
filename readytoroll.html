@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wYxXOs6Xfk0/t+Q9lEijjEhB1b6x9kncuBUvbk4of2s=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QVu7JEfWf7xVuD13srOLt6rU68U4ammyNavzlNObNlk=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -5107,6 +5107,19 @@ function miSegment2(rows){
   for(const r of rows){day+=r.day;night+=r.night;if(day+night>=1800&&night>=120)return{day,night,at:r.s.startTime};}
   return{day,night,at:null};
 }
+// One-page certifications (B41: NY MV-262, NJ BA-CSD, PA DL-180C) have no log of their own, so a supporting
+// log follows them: date, times, supervisor and licence, day and night time, PA's inclement weather, totals.
+function supportLogHTML(rows,o){
+  const t=formSum(rows),p=priorOf(settings),wx=r=>weatherFlags(r.s).inclement,inc=rows.filter(wx).reduce((a,r)=>a+r.total,0);
+  const body=rows.map(r=>`<tr><td>${fmtFormDate(r.s.startTime)}</td><td>${fmtFormTime(r.s.startTime)}</td><td>${r.s.endTime?fmtFormTime(r.s.endTime):''}</td><td>${esc(r.s.supervisor||'')}</td>`+
+    `<td>${esc(r.s.supervisorLicense||'')}</td><td class="num">${fmtHM(r.day)}</td><td class="num">${fmtHM(r.night)}</td>${o.inclement?`<td>${wx(r)?'Yes':''}</td>`:''}</tr>`).join('');
+  return`<h2 class="page-break">Supporting log${settings.driverName?' for '+esc(settings.driverName):''}</h2>
+  <p>The certification has no log of its own. This record backs up the hours certified above.</p>
+  ${p.total>0?`<p class="form-warn" id="${o.id}-prior">${p.total.toFixed(1)} h (${p.night.toFixed(1)} at night) were logged before ReadyToRoll and are not in these totals. Add them from that log before signing.</p>`:''}
+  <table class="form-table ${o.id}-log"><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Supervising adult</th><th>Licence number</th><th>Day</th><th>${o.night}</th>${o.inclement?'<th>Inclement weather</th>':''}</tr></thead>
+  <tbody>${body}</tbody>
+  <tfoot><tr><td colspan="5"><strong>Totals</strong> (<span id="${o.id}-total">${fmtHM(t.total)}</span>) — ${o.rule}</td><td class="num">${fmtHM(t.day)}</td><td class="num" id="${o.id}-night">${fmtHM(t.night)}</td>${o.inclement?`<td class="num" id="${o.id}-wx">${fmtHM(inc)}</td>`:''}</tr></tfoot></table>`;
+}
 const FORMS={
   OH:{code:'BMV 5791',rev:'9/25',button:'Print BMV 5791',title:'Fifty Hour Affidavit',
     url:'https://dam.assets.ohio.gov/image/upload/publicsafety.ohio.gov/bmv5791.pdf',
@@ -5421,6 +5434,26 @@ const FORMS={
   </tbody></table>
   <div class="sig"><div class="sig-line">Parent or legal guardian's signature</div><div class="sig-line">Date</div></div>`;
     }},
+  NY:{code:'MV-262',rev:'3/25',button:'Print MV-262',title:'Certification of Supervised Driving',
+    url:'https://dmv.ny.gov/forms/mv262.pdf',
+    render(f){
+      const rows=formDrives(),les=rows.filter(r=>(r.s.tags||[]).includes('lesson')).reduce((a,r)=>a+r.total,0);
+      const school=Array.from({length:9},()=>'<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('');
+      return`<h1>${esc(f.title)}</h1>
+  <p class="form-sub">New York State Department of Motor Vehicles. Driver license applicants with a junior learner permit (class DJ or MJ) give this completed certificate to the license examiner at every road test.</p>
+  <p>Applicants must have driven at least 50 hours with supervision, including 15 hours after sunset. Hours driven with supervision in a certified driver education course count toward the 50 and can be certified in the table below.</p>
+  <div class="ff-grid">${formField('Applicant name',settings.driverName)}${formField('Learner permit ID number')}${formField('Address')}</div>
+  <p class="attest">Certification: I certify that I am the parent or guardian, or a representative of a government agency or facility, and that the applicant has completed at least 50 hours of supervised driving, including 15 hours after sunset. Some or all of these hours may have been completed with a licensed driving school instructor or driver education teacher and certified below. Any hours not completed with one were completed under the immediate supervision of a person at least 21 years of age who holds a license valid in New York State for the type of vehicle used, and in compliance with any regional restrictions on a junior learner permit in that area. I understand that falsifying any information on this certification may be a crime (felony or misdemeanor), punishable by a fine, imprisonment, or both.</p>
+  <div class="sig"><div class="sig-line">Printed name of parent/guardian or representative of a government agency/facility</div><div class="sig-line">Signature</div><div class="sig-line">Date</div></div>
+  <div class="ff-grid">${formField('Name of government facility (if applicable)')}</div>
+  <p class="form-sub">Note to the parent or guardian of a junior driver: you can withdraw the consent you gave for the junior driver's permit or license with form MV-1W (Withdrawal of Consent).</p>
+  <h2>Hours certified by a driving school or driver education teacher</h2>
+  <p>Hours driven with a driving school instructor or driver education teacher can be certified here. They must match the records the DMV and the State Education Department require; a false statement is a misdemeanor under section 392 of the Vehicle and Traffic Law.</p>
+  ${les?`<p class="form-warn" id="ny-lessons">${fmtHM(les)} of your drives are tagged Pro lesson. The school or teacher fills in and signs this table for those hours.</p>`:''}
+  <table class="form-table ny-school"><thead><tr><th>Name of school</th><th>Driving school license number</th><th>Instructor's name</th><th>Instructor certificate number</th><th>Number of hours certified</th><th>Administrator, owner or instructor's signature</th></tr></thead>
+  <tbody>${school}</tbody></table>
+  ${supportLogHTML(rows,{id:'ny',night:'After sunset',rule:'at least 50 hours, 15 after sunset'})}`;
+    }},
   VT:{code:'VN-210',rev:'07/2019',button:'Print VN-210',title:'Driving Practice Log Sheet',
     url:'https://dmv.vermont.gov/sites/dmv/files/documents/VN-210-Driving_Practice_Log_Sheet.pdf',
     render(f){
@@ -5695,6 +5728,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'New York certification',text:'Print the NY MV-262 certification of supervised driving, with the driving school table and a supporting log of your drives.'},
   {date:'2026-12-08',asked:'Nebraska, Wisconsin and Michigan forms',text:'Print the NE 50-hour certification, the WI HS-303 log and the Michigan supervised driving log. Michigan night now starts 30 minutes after sunset, as its log says.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
   {date:'2026-12-08',asked:'Two phones logged the same drive',text:'A drive that overlaps another by more than half is flagged when it is saved, imported or synced, with a badge in History. Nothing is deleted for you.'},
@@ -5704,7 +5738,6 @@ const WHATS_NEW=[
   {date:'2026-12-08',asked:'Why is this drive night?',text:'Each drive now says how its night time was counted: the sun at your GPS start, the state centre, or set by hand.'},
   {date:'2026-12-07',asked:'Colorado and Nevada forms',text:'Print the CO DR 2324 and NV DLD-130 logs, page totals included.'},
   {date:'2026-12-07',asked:'Show which drives were typed in',text:'The drive detail and printed log say whether a drive was timed live, backfilled, or added by hand.'},
-  {date:'2026-12-07',asked:'Moving from RoadReady',text:'Help explains how to carry your RoadReady hours over (see “Moving from RoadReady” below).'},
 ];
 function whatsNewHTML(){
   return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
