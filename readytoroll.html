@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EYFfVShsXm6nCGhqoicROzTeyksUxEdsj+aPIy5BcXc=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tj/umPYE6LDnu3eNASyQQ8KTcqjJVUYOhl/4t2ghcCc=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -352,6 +352,7 @@ body{display:flex;flex-direction:column;overflow:hidden}
 .promise-line .pl-export{flex:0 0 auto;min-height:44px;padding:0 14px;font-size:.8rem}
 .onboard-promise{font-size:.8rem;color:var(--muted);text-align:center;margin:-12px 0 18px;line-height:1.4}
 .onboard-promise strong{color:var(--text)}
+.install-hint{display:block;width:100%;min-height:44px;margin:4px 0;padding:10px 12px;background:var(--amber-lt);border:none;border-radius:10px;color:var(--amber-ink);font:inherit;font-size:.78rem;text-align:left;cursor:pointer}
 .backup-line.stale{color:var(--amber-ink);background:var(--amber-lt);border-color:transparent}
 /* Nav active top-bar */
 .nav-btn::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:0;height:3px;background:var(--accent);border-radius:0 0 3px 3px;transition:width .2s}
@@ -658,6 +659,14 @@ html.rtr-framed body>*:not(#frame-guard){display:none!important}
         <b>☁️ Cloud Sync</b> — in Settings → Cloud Sync, tap <b>Create Sync Code</b> to get a 12-character code. Your drives are automatically backed up to the cloud after every change. Cloud copies that aren't updated for 12 months are deleted from the server. The drives on your device stay.<br><br>
         <b>Second device</b> — type your code in the <b>Join existing</b> box and tap <b>Join</b> to sync across devices.<br><br>
         <b>📤 Parent View Link</b> — once you have a sync code, tap <b>Create &amp; Share</b> (or <b>Share Link</b> once it exists). This shares a URL your parent can open to see your live progress, recent drives, and milestones — without being able to edit anything.
+      </div>
+
+      <div class="section-title">Install the app so your drives stay</div>
+      <div class="card" id="help-install" style="font-size:.84rem;line-height:1.6">
+        In a browser tab, the browser may clear ReadyToRoll's data: Safari does it after 7 days of use without a visit, and any browser can when the phone runs low on space or site data is cleared. Added to the Home Screen, the app keeps its data. Export a backup or turn on Cloud Sync either way.<br><br>
+        <b>iPhone or iPad (Safari)</b> — open this page in Safari, tap the <b>Share</b> button (the square with an arrow), scroll down and tap <b>Add to Home Screen</b>. On iOS 26 leave <b>Open as Web App</b> on, then tap <b>Add</b>. Open ReadyToRoll from its new Home Screen icon from now on; drives you logged in the tab move over only through Export and Import or Cloud Sync.<br><br>
+        <b>Android (Chrome)</b> — tap the <b>⋮</b> menu, then <b>Install app</b> or <b>Add to Home screen</b>, and confirm.<br><br>
+        <b>Computer (Chrome or Edge)</b> — click the install icon at the right of the address bar, or the menu, then <b>Install ReadyToRoll</b>.
       </div>
 
       <div class="section-title">Moving from RoadReady or a paper log</div>
@@ -2973,6 +2982,7 @@ function renderHome(){
       </div>
     `:`<button class="btn-big btn-stop" data-click="navigate" data-arg="drive" style="width:100%;margin-top:4px">Go to Live Drive →</button>`}
     ${backupLineHTML()}
+    ${installHintHTML()}
     ${promiseHTML('home-promise',true)}
     ${tipHTML}
   `;
@@ -3313,6 +3323,23 @@ function backupLineHTML(now=Date.now()){
     stale=now-settings.lastExportAt>=BACKUP_STALE_DAYS*864e5;
   }else{icon='💾';text='Not backed up yet';stale=true;}
   return`<button class="backup-line${stale?' stale':''}" id="backup-line" data-click="navigate" data-arg="settings"><span aria-hidden="true">${icon}</span> ${esc(text)}${stale?' · <strong>Back up now</strong>':''}</button>`;
+}
+// B47: storage safety. A browser tab, unlike a Home Screen app, can have its data cleared (Safari after 7 days of
+// use without a visit, any browser under storage pressure or when site data is cleared). The app asks for persistent
+// storage once per load; while it runs in a tab, home says so and links to the install guide in Help (#help-install).
+let storagePersisted=null;
+function isInstalled(){
+  try{return navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>window.matchMedia('(display-mode: '+m+')').matches);}catch(e){return false;}
+}
+async function requestPersistentStorage(){
+  const st=navigator.storage;
+  if(!st||typeof st.persist!=='function')return null;
+  try{storagePersisted=(typeof st.persisted==='function'&&await st.persisted())||!!(await st.persist());}catch(e){storagePersisted=false;}
+  return storagePersisted;
+}
+function installHintHTML(){
+  if(isInstalled())return'';
+  return`<button class="install-hint" id="install-hint" data-click="openHelp" data-arg="help-install"><span aria-hidden="true">⚠️</span> In a browser tab, the browser can clear your drives. <strong>Add to Home Screen</strong></button>`;
 }
 function goalCard(reqs,totals){
   if(!settings.goalDate)return'';
@@ -5477,6 +5504,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-08',asked:'Keep my drives safe',text:'The app asks your browser to keep its data, warns when it runs in a browser tab that can clear it, and Help shows how to add it to your Home Screen.'},
   {date:'2026-12-08',asked:'A Vermont log',text:'Print your drives in the layout of the VT VN-210 log sheet. Vermont night now starts 30 minutes after sunset and ends 30 minutes before sunrise, as the form says.'},
   {date:'2026-12-08',asked:'A North Carolina log',text:'Print your drives in the layout of the NC DL-4A log, with weeks over 10 hours flagged.'},
   {date:'2026-12-08',asked:'Why is this drive night?',text:'Each drive now says how its night time was counted: the sun at your GPS start, the state centre, or set by hand.'},
@@ -5492,7 +5520,7 @@ const WHATS_NEW=[
 function whatsNewHTML(){
   return`<div style="color:var(--muted);font-size:.75rem;margin-bottom:6px">You have ReadyToRoll${APP_VERSION?' v'+esc(APP_VERSION):''}.</div><ul class="whats-new" style="margin:0;padding-left:18px">${WHATS_NEW.map(w=>`<li><strong>${esc(w.asked)}</strong> (${fmtDate(w.date+'T12:00:00')}): ${esc(w.text)}</li>`).join('')}</ul>`;
 }
-function openHelp(){const wn=document.getElementById('help-whats-new');if(wn)wn.innerHTML=whatsNewHTML();_modalTrigger=document.activeElement;document.getElementById('help-modal').classList.add('open');setTimeout(()=>{const f=document.querySelector('#help-modal .modal-sheet');if(f)f.focus();},50);}
+function openHelp(section){const wn=document.getElementById('help-whats-new');if(wn)wn.innerHTML=whatsNewHTML();_modalTrigger=document.activeElement;document.getElementById('help-modal').classList.add('open');setTimeout(()=>{const f=document.querySelector('#help-modal .modal-sheet');if(f)f.focus();const t=section&&document.getElementById(section);if(t&&t.closest('#help-modal'))t.scrollIntoView({block:'start'});},50);}
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'&&e.key!=='Tab')return;
   const open=[['modal',closeModal],['help-modal',closeHelp],['manual-modal',closeManualModal],['quick-modal',closeQuickModal],['resume-modal',()=>{}]].find(([id])=>document.getElementById(id)?.classList.contains('open'));
@@ -5788,7 +5816,7 @@ function setHueFrom(el,fn){fn(+el.value);el.setAttribute('aria-valuetext',hueToC
 const ACTIONS={
   // static markup: header, modals, onboarding, quick add
   navigate:el=>navigate(el.dataset.arg),
-  openHelp:()=>openHelp(), closeHelp:()=>closeHelp(),
+  openHelp:el=>openHelp(el.dataset.arg), closeHelp:()=>closeHelp(),
   closeModal:()=>closeModal(), startReplay:()=>startReplay(), shareSession:()=>shareSession(),
   closeManualModal:()=>closeManualModal(), saveManualDrive:()=>saveManualDrive(),
   pickManualSupervisor:el=>pickManualSupervisor(el.value),
@@ -5868,6 +5896,8 @@ if('serviceWorker' in navigator&&!FRAMED){
     if(e.data?.type==='BACK_ONLINE') toast('Back online ✓');
   });
 }
+// B47: ask the browser not to clear this origin's storage (granted by heuristic, e.g. an installed app)
+if(!FRAMED)requestPersistentStorage();
 
 // ── Check for parent view ──
 (function(){
