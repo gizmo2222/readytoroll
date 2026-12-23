@@ -33,8 +33,11 @@ function isTile(url) {
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE).then(cache => {
-      // Cache what we can; don't fail install if CDN is unreachable
-      return Promise.allSettled(STATIC.map(url => cache.add(url)));
+      // Cache what we can; don't fail install if CDN is unreachable. The page itself is the exception: activate
+      // deletes the old cache, so an install that missed the page must fail and leave the old worker in charge.
+      return Promise.allSettled(STATIC.map(url => cache.add(url))).then(results => {
+        if (results[0].status === 'rejected') throw results[0].reason;   // STATIC[0] is './readytoroll.html'
+      });
     })
   );
   self.skipWaiting();
