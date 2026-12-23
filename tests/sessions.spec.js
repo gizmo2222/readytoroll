@@ -1,5 +1,5 @@
 // Editing, deleting (rtr_deleted) and recording GPS drives.
-const { test, expect, openApp, sess, readStore: read, deletedIds, drive, startDriving } = require('./helpers');
+const { test, expect, openApp, sess, readStore: read, deletedIds, drive, parked, startDriving } = require('./helpers');
 
 
 test('editing a drive keeps its id and updates the totals', async ({ page }) => {
@@ -39,7 +39,7 @@ test('auto-stop ends the drive when the car stopped, not ten minutes later', asy
   await openApp(page, { clock: new Date('2026-10-01T18:00:00.000Z') });
   await startDriving(page);
   await drive(page, 20);
-  await page.clock.runFor(13 * 60000);   // parked: auto-stop fires after 10 idle minutes
+  await parked(page, 13);   // auto-stop fires after 10 idle minutes
   await page.waitForFunction(() => !activeSession && sessions.length === 1);
   const s = await page.evaluate(() => sessions[0]);
   expect(s.duration).toBeGreaterThan(18);

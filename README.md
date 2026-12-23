@@ -16,7 +16,7 @@ A single-file progressive web app for logging supervised driving hours toward a 
 - **⚡ Quick Add** — log a just-completed drive in seconds: pick a duration chip, day/night, optional tags, done
 - **📝 Manual** — back-fill any past drive by date, start/end time, conditions, supervisor info, and tags
 - **Tags** — Highway, City, Rural, Parking, Rain, Snow, Confident, Tough — shared across all entry methods
-- **Idle detection** — warns at 5 minutes of no movement; auto-stops the drive at 10 minutes
+- **Idle detection** — warns at 5 minutes of no movement; auto-stops the drive at 10 minutes. A lost GPS signal is not idling: the drive keeps recording and offers to end at the last fix
 
 ### Progress Dashboard
 - **Progress ring** — animated ring showing overall % of required hours complete
@@ -52,7 +52,7 @@ A single-file progressive web app for logging supervised driving hours toward a 
 
 ### PWA / Offline
 - Installable as a home-screen app on iOS and Android
-- Offline-capable via service worker — resume tracking without a connection
+- Offline-capable via service worker — resume tracking without a connection; on a weak one the saved page opens after 4 seconds
 - The service worker (`rtr-service-worker.js`) is scoped to `readytoroll.html` only, so it never affects other pages on metacrystal.com. Its files are prefixed `rtr-` so they can't clash with other apps at the site root.
 - Works at both `metacrystal.com` and `www.metacrystal.com`; sync uses a relative URL, so it always talks to the host the app was loaded from
 - Wake lock keeps the screen on during active drives

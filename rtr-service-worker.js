@@ -53,21 +53,31 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 
+// The app page: network-first so updates are seen at once. The saved copy answers when the network fails, breaks off
+// halfway, or has not delivered the whole page within PAGE_WAIT (one bar of signal used to leave a blank screen for a
+// minute). A slow download carries on and refreshes the saved copy for next time. With no saved copy it just waits.
+const PAGE_WAIT = 4000;
+function answerPage(e) {
+  const fresh = fetch(e.request).then(async response => {
+    if (!response.ok) return response;
+    const clone = response.clone();
+    await response.clone().arrayBuffer();   // rejects if the download breaks off, so half a page is never shown or saved
+    await caches.open(CACHE).then(cache => cache.put('./readytoroll.html', clone)).catch(() => {});   // a full cache must not break the page
+    return response;
+  });
+  e.waitUntil(fresh.catch(() => {}));
+  const saved = new Promise(done => setTimeout(done, PAGE_WAIT))
+    .then(() => caches.match('./readytoroll.html')).then(cached => cached || fresh);
+  return Promise.race([fresh, saved]).catch(() => caches.match('./readytoroll.html'));
+}
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;   // sync pushes etc. go straight through
   const url = new URL(e.request.url);
 
-  // The app page: network-first so updates are seen immediately; cached copy when offline
+  // The app page: network-first, saved copy when offline or slow
   if (url.origin === self.location.origin && url.pathname.endsWith('/readytoroll.html')) {
-    e.respondWith(
-      fetch(e.request).then(response => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE).then(cache => cache.put('./readytoroll.html', clone));
-        }
-        return response;
-      }).catch(() => caches.match('./readytoroll.html'))
-    );
+    e.respondWith(answerPage(e));
     return;
   }
 

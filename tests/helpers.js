@@ -173,6 +173,14 @@ async function drive(page, minutes, { from = [34.05, -118.24], step = 0.0005, fi
   }
 }
 
+// Standing still with a working GPS: a fix every 30 s at the last point. (No fixes at all is a lost signal, not a stop.)
+async function parked(page, minutes) {
+  for (let i = 0; i < minutes * 2; i++) {
+    if (!(await page.evaluate(() => { const p = activeSession && activeSession.route[activeSession.route.length - 1]; if (p) window.__geo.emit(p[0], p[1], 0); return !!p; }))) return;
+    await page.clock.runFor(30000);
+  }
+}
+
 async function startDriving(page) {
   await page.evaluate(() => startDrive());
   await page.waitForFunction(() => window.__geo.watchers.size > 0);
@@ -208,4 +216,4 @@ async function pair(browser, baseURL, page, sessionsA = [], sessionsB = [], code
 // Specs that read app files directly (rtr-sync.php, rtr-service-worker.js) must read them from here.
 const appRoot = require('path').resolve(process.env.RTR_SERVE_ROOT || require('path').join(__dirname, '..'));
 
-module.exports = { test, expect, openApp, sess, newDevice, appRoot, readStore, deletedIds, ids, drive, startDriving, manual, pair, json, waitForApp, toastText };
+module.exports = { test, expect, openApp, sess, newDevice, appRoot, readStore, deletedIds, ids, drive, parked, startDriving, manual, pair, json, waitForApp, toastText };

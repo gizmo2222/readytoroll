@@ -39,7 +39,7 @@ function loadWorker({ caches: initial = {}, fetchImpl } = {}) {
     registration: { showNotification: async (t, o) => { log.notifications.push({ title: t, opts: o }); } },
   };
   const ctx = vm.createContext({
-    self, caches: cachesFake, URL, Response, Promise, console,
+    self, caches: cachesFake, URL, Response, Promise, console, setTimeout: () => 0,
     fetch: async req => { const u = keyOf(req); log.fetched.push(u); return fetchImpl ? fetchImpl(u, req) : new Response('net:' + u); },
   });
   vm.runInContext(SRC, ctx);
@@ -49,7 +49,7 @@ function loadWorker({ caches: initial = {}, fetchImpl } = {}) {
 // Fire a fetch event; resolves to { handled, response }
 async function doFetch(w, url, method = 'GET') {
   let p = null;
-  w.handlers.fetch({ request: { url, method }, respondWith: x => { p = x; } });
+  w.handlers.fetch({ request: { url, method }, respondWith: x => { p = x; }, waitUntil() {} });
   return { handled: !!p, response: p ? await p : undefined };
 }
 const settle = () => new Promise(r => setTimeout(r, 0));

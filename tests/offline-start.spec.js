@@ -34,3 +34,20 @@ test('after one visit the app starts offline from the cache and shows the saved 
   expect((await page.locator('#home-view').innerText()).length).toBeGreaterThan(50);   // the home screen drew, not a browser error page
   await ctx.close();
 });
+
+test('on a connection that never answers the app still opens within seconds', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, serviceWorkers: 'allow', timezoneId: 'America/Los_Angeles', locale: 'en-US' });
+  let stalled = 0, stall = false;
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
+  await ctx.route(/readytoroll\.html/, route => { if (stall) { stalled++; return; } return route.continue(); });   // B50: held open, never answered
+  const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('rtr_settings', JSON.stringify({ onboardingDone: true, state: 'CA' })));
+  await page.goto('/readytoroll.html');
+  await page.waitForFunction(() => typeof getTotals === 'function');
+  await expect.poll(() => page.evaluate(async () => !!navigator.serviceWorker.controller && !!(await caches.match('./readytoroll.html'))), { timeout: 30000 }).toBe(true);
+  stall = true;
+  await page.reload({ waitUntil: 'commit', timeout: 20000 });
+  await page.waitForFunction(() => typeof getTotals === 'function');
+  expect(stalled).toBeGreaterThan(0);   // the network was really asked, and really hung
+  await ctx.close();
+});

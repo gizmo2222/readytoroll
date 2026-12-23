@@ -1,7 +1,7 @@
 // A backup file and a sync merge must bring back exactly the drives that were saved: nothing lost, nothing
 // counted twice. These pin what existing round-trip tests leave open: every field of a full drive, repeated
 // imports, and the rule for which copy of a drive wins.
-const { test, expect, openApp, sess, newDevice } = require('./helpers');
+const { test, expect, openApp, sess, newDevice, startDriving } = require('./helpers');
 
 // A drive carrying every field the app itself writes, in the shapes it writes them
 const fullDrive = () => sess({
@@ -93,4 +93,43 @@ test('sync merge: newer edit wins, a tie keeps this device, a delete beats an ol
   expect(r.ids).toContain('fresh');
   expect(r.res).toEqual({ added: 1, changed: 3, removed: 1 });   // fresh | newer, noStamp, restored | deleted; each id is in the log once
   expect(new Set(r.ids).size).toBe(r.ids.length);
+});
+
+// ── B51: one impossible drive must not add thousands of hours, and must not vanish either ──
+const START = '2026-10-03T16:00:00.000Z';
+test('an impossibly long drive in a backup or a sync is kept, counted as 24 hours at most, and flagged', async ({ page }) => {
+  await openApp(page, { sessions: [sess({ id: 'ok1', duration: 60 })] });
+  const huge = id => sess({ id, startTime: START, duration: 1e9, nightMin: 5e8, endTime: '3900-01-01T00:00:00.000Z' });
+  await page.evaluate(([a, b]) => { applyImport({ sessions: [a] }, 'merge'); mergeSyncData({ sessions: [b] }); }, [huge('imp1'), { ...huge('syn1'), startTime: '2026-10-06T16:00:00.000Z' }]);
+  const got = await page.evaluate(() => sessions.map(s => [s.id, s.duration, s.nightMin, s.endTime]).sort());
+  expect(got.find(r => r[0] === 'imp1')).toEqual(['imp1', 1440, 1440, '2026-10-04T16:00:00.000Z']);
+  expect(got.find(r => r[0] === 'syn1')).toEqual(['syn1', 1440, 1440, '2026-10-07T16:00:00.000Z']);
+  expect((await page.evaluate(() => getTotals())).totalHours).toBeCloseTo(49, 6);
+
+  await page.evaluate(() => navigate('history'));
+  await expect(page.locator('.session-row[data-id="imp1"] .long-badge')).toBeVisible();
+  await expect(page.locator('.session-row[data-id="ok1"] .long-badge')).toHaveCount(0);
+  await page.evaluate(() => showSessionDetail('imp1'));
+  await expect(page.locator('#d-long')).toContainText('check the times');
+  await page.evaluate(() => showSessionDetail('ok1'));
+  await expect(page.locator('#d-long')).toHaveCount(0);
+});
+
+test('a long but possible drive keeps its minutes: 12 hours is not flagged, more is', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(list => applyImport({ sessions: list }, 'merge'), [sess({ id: 'h12', startTime: START, duration: 720 }), sess({ id: 'h13', startTime: '2026-10-06T16:00:00.000Z', duration: 780 })]);
+  expect(await page.evaluate(() => sessions.map(s => [s.id, s.duration]).sort())).toEqual([['h12', 720], ['h13', 780]]);
+  await page.evaluate(() => navigate('history'));
+  await expect(page.locator('.long-badge')).toHaveCount(1);
+  await expect(page.locator('.session-row[data-id="h13"] .long-badge')).toBeVisible();
+});
+
+test('a live drive left running for days is saved as 24 hours, not days', async ({ page }) => {
+  await openApp(page, { clock: new Date('2026-10-05T18:00:00.000Z') });
+  await startDriving(page);
+  await page.evaluate(() => { activeSession.startTime = new Date(Date.now() - 50 * 3600000).toISOString(); return stopDrive(); });
+  const s = await page.evaluate(() => sessions[0]);
+  expect(s.duration).toBe(1440);
+  expect(Date.parse(s.endTime) - Date.parse(s.startTime)).toBe(24 * 3600000);
+  expect(s.nightMin).toBeLessThan(1440);
 });
