@@ -258,6 +258,8 @@ KY: the official item is the two-page Practice Driving Log (rev. 03-25, drive.ky
 Every printable state is in docs/state-requirements.md → State forms. VA stays B38. WHATS_NEW has one line for the four.
 **Batch 2026-12-08 (B41 last group).** 506 tests: 506 passed, 1 skipped (8 workers). One run had the known `sync-import` revoked-link timing flake ("busy"), 3 of 3 on repeat. Each state merged and pushed on its own.
 
+**Test session 2026-12-23 (no B row).** 539 tests: 33 new in 7 specs (`state-requirements`, `hours-edge`, `gps-signal`, `storage-restore`, `data-roundtrip`, `service-worker-update`, `offline-start`). Two bugs fixed: `loadSessions` (stored log not a list or with junk entries stopped the app starting) and the service worker install (a missed page now fails the install, so the old offline cache is kept). B49-B51 are what was found and not changed. Run under 100% CPU with `--workers=4 --timeout=120000 --retries=1`: 524 passed, 10 flaky (2-minute load timeouts, passed on retry), 4 failed on retry too and passed alone, 1 skipped. V8 coverage of the inline script was already 96.0% and is 96.1% with the new specs (no function was newly reached); the gain is in assertions, not lines.
+
 ## Designs taken without asking (Nick's standing instruction, 2026-12-06)
 
 **B36 Teen profiles.** Recommended and taken: no data moves. The first profile keeps the original keys, so a phone with one driver never
