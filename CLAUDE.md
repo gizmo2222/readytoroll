@@ -14,7 +14,7 @@ and an end-to-end-encrypted cloud sync with a read-only parent view. Live at
 - Sync backend: `rtr-sync.php` (flat-file PHP, SFTP-deployed via GitHub Actions). **End-to-end encrypted**: the app seals everything with WebCrypto before upload; the server only stores blobs by ID and can't read them. Put and delete carry an `X-Write-Key` (B20), HMAC of the blob id under an HKDF write secret from the sync code; the server stores its hash as `{id}.key` and requires it from then on. Never send drive data, the sync code, or keys to the server in the clear. The parent summary (`parentSummary()`) must not include routes, locations/addresses, supervisor details or notes. See README → Cloud Sync Backend.
 - Content Security Policy: a `<meta http-equiv="Content-Security-Policy">` at the top of `<head>`. A new external host (script, style, image, fetch) must be added there or the browser blocks it; `tests/sanitize.spec.js` fails on any CSP console error.
   `script-src` has no `'unsafe-inline'` (B21): it carries a `'sha256-…'` hash of the inline `<script>`, so **after any edit to that script run `node tools/csp-hash.js`** or the app never starts (`tests/csp-hash.spec.js` and the deploy's `--check` catch a stale hash). No inline `on*=` handlers: use `data-click` etc. (see Event dispatch). `style-src` keeps `'unsafe-inline'` for `style=` attributes.
-- Service worker: `rtr-service-worker.js` (cache name `rtr-v7`, plus `rtr-tiles-v1` for map tiles capped at 300 entries; network-first for HTML), registered with scope `./readytoroll.html` so it never controls other metacrystal.com pages. PWA files are all `rtr-`-prefixed. Bump the cache name when cached assets change.
+- Service worker: `rtr-service-worker.js` (cache name `rtr-v7`, plus `rtr-tiles-v1` for map tiles capped at 300 entries; network-first for HTML, the saved page after 4 s without an answer (B50)), registered with scope `./readytoroll.html` so it never controls other metacrystal.com pages. PWA files are all `rtr-`-prefixed. Bump the cache name when cached assets change.
 
 ## Storage
 `localStorage` keys: `rtr_settings`, `rtr_sessions`, `rtr_skills`, `rtr_milestones`, `rtr_deleted`,
@@ -46,7 +46,7 @@ npm install
 npx playwright install chromium
 ```
 
-Run the suite (506 tests; under a minute; it starts its own server on port 4173).
+Run the suite (553 tests; under a minute; it starts its own server on port 4173).
 `tests/sync-server.spec.js` runs the real `rtr-sync.php` under `php -S` and skips itself if `php` is not on PATH:
 
 ```powershell

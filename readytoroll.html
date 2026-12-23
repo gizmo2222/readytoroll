@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CR8tfSPVTFL/6nT8WbyWM0LuuyQX9jvY190/uOOGEPo=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EZD+qOd2wWDI3CQ2HR9p1hUYUwY2tdvZUQbLw/zOxpQ=' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://nominatim.openstreetmap.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="rtr-version" content="1.4.0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ReadyToRoll — Permit Tracker</title>
@@ -620,7 +620,7 @@ html.rtr-framed body>*:not(#frame-guard){display:none!important}
         <b>Tags</b> — tap tag chips (Highway, Rain, Parking…) before saving to categorise each drive.<br><br>
         <b>Day vs Night</b> — detected automatically from the sun at each minute of the drive (in Ohio, night starts 30 minutes after sunset and ends 30 minutes before sunrise). You can override it in Quick Add or Manual entry.<br><br>
         <b>📍 Location blocked</b> — if you see a yellow Location banner, open your browser settings → Site permissions → Location and allow this site. Routes and weather require GPS access.<br><br>
-        <b>Idle detection</b> — if the app detects no movement for 5 minutes while a drive is active, you'll get a warning. At 10 minutes it automatically stops the drive so you don't accidentally log parked time.
+        <b>Idle detection</b> — if the app detects no movement for 5 minutes while a drive is active, you'll get a warning. At 10 minutes it automatically stops the drive so you don't accidentally log parked time. If the GPS signal is lost instead (a tunnel, a dead zone), the drive keeps recording and you can choose to end it at the last known point.
       </div>
 
       <div class="section-title">Progress Tab</div>
@@ -1214,7 +1214,8 @@ function lsSave(key,val){
 function saveSettings(){syncProfileName();return lsSave(sk('rtr_settings'),JSON.stringify(settings));}
 
 function loadSessions(){
-  try{return JSON.parse(localStorage.getItem(sk('rtr_sessions')))||[];}
+  try{const v=JSON.parse(localStorage.getItem(sk('rtr_sessions')));   // a log that is not a list, or has junk entries, must not stop the app starting
+    return Array.isArray(v)?v.filter(s=>s&&typeof s==='object'&&!Array.isArray(s)):[];}
   catch{return[];}
 }
 // Returns false (and tells the user) when the browser refuses the write, e.g. storage quota full
@@ -2598,7 +2599,8 @@ async function initParentView(token){
     if(!d.ok)throw new Error(d.error||'Not found');
     const data=await unseal(await importParentKey(keyB64),d.blob);
     // Anyone holding the parent token can store a blob, so every field is checked before it's rendered
-    const remoteSessions=(Array.isArray(data.sessions)?data.sessions:[]).map(cleanImportedSession).filter(Boolean);
+    // No 24 hour cap here: the parent sees the same totals the teen's phone counts
+    const remoteSessions=(Array.isArray(data.sessions)?data.sessions:[]).map(s=>cleanImportedSession(s,Infinity)).filter(Boolean);
     // A state can require 0 hours (Arkansas), so only fall back when reqs are missing
     const hrs=(v,d)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:d;};
     const rq=data.reqs&&typeof data.reqs==='object'&&data.reqs.total!=null?data.reqs:null;
@@ -3422,6 +3424,13 @@ function detailOverlapHTML(s){
   const o=overlapMap().get(s.id);if(!o)return'';
   return`<div class="detail-item overlap-note" id="d-overlap" style="grid-column:1/-1"><div class="di-label">⚠ Overlaps another drive</div><div class="di-val">More than half of this drive overlaps your ${fmtDate(o.startTime)} ${fmtTime(o.startTime)} drive (${fmtDur(o.duration)}). If two phones logged the same drive, delete one; your hours count both until then. <button class="btn-outline" data-click="openDrive" data-arg="${esc(o.id)}">Open that drive</button></div></div>`;
 }
+// B51: a drive counts at most 24 hours, as in the add form. One over 12 hours is probably a drive nobody stopped or a
+// bad file: it is kept and flagged for the user to correct. Nothing is stored; the flag goes when the times are fixed.
+const MAX_DRIVE_MIN=24*60,LONG_DRIVE_MIN=12*60;
+function isLongDrive(s){return Number(s&&s.duration)>LONG_DRIVE_MIN;}
+function detailLongHTML(s){
+  return isLongDrive(s)?`<div class="detail-item overlap-note" id="d-long" style="grid-column:1/-1"><div class="di-label">⚠ Very long drive</div><div class="di-val">This drive is ${fmtDur(s.duration)} long, so check the times. All of it counts toward your hours until you edit it.</div></div>`:'';
+}
 function sessionRowHTML(s, showSwipeDelete=true, ovm=null){
   const addr=s.startLocation?.city||s.startLocation?.address||(s.supervisor?'Drive with '+s.supervisor:(s.isNight?'Night drive':'Day drive'));
   const now=new Date(),sessionDate=new Date(s.startTime);
@@ -3436,6 +3445,7 @@ function sessionRowHTML(s, showSwipeDelete=true, ovm=null){
       ${s.tags&&s.tags.length?`<div class="session-tags">${s.tags.map(t=>`<span class="session-tag">${esc(tagLabel(t))}</span>`).join('')}</div>`:''}
       ${s.approval?`<div class="session-tags">${approvalBadgeHTML(s)}</div>`:''}
       ${ovm&&ovm.has(s.id)?'<div class="session-tags"><span class="appr-badge edited overlap-badge">⚠ Overlaps another drive</span></div>':''}
+      ${isLongDrive(s)?'<div class="session-tags"><span class="appr-badge edited long-badge">⚠ Very long: check the times</span></div>':''}
     </div>
     <div class="s-dur">${fmtDur(s.duration)}</div>
     ${showSwipeDelete?`<div class="swipe-delete-bg">🗑 Delete</div>`:''}
@@ -3846,7 +3856,7 @@ async function resumeActiveDrive(){
   closeResumeModal();
   if(!s||activeSession)return;
   delete s.checkpointAt;
-  s.lastMovedAt=Date.now();s.autoStopping=false;s.gpsWarned=false;
+  s.lastMovedAt=s.lastFixAt=Date.now();s.autoStopping=false;s.gpsWarned=false;
   activeSession=s;
   ckptWarned=false;
   await launchDriveRuntime();
@@ -3874,7 +3884,7 @@ async function startDrive(){
     startLocation:null,endLocation:null,weather:null,
     route:[],distance:0,lastSpeed:null,maxSpeed:null,avgSpeed:null,
     speedSamples:[],notes:'',...supFields(supById(settings.lastSupervisorId)),   // the pick on the idle screen
-    lastMovedAt:Date.now(),tappedAt:Date.now()
+    lastMovedAt:Date.now(),lastFixAt:Date.now(),tappedAt:Date.now()
   };
   ckptWarned=false;
   checkpointDrive(true);
@@ -3948,7 +3958,7 @@ function handleFirstFix(pos,watchId){
   const{latitude:lat,longitude:lng,speed,heading,altitude}=pos.coords;
   const mph0=toMph(speed);
   s.route.push([lat,lng,altitude,mph0]);
-  s.lastSpeed=speed;s.lastMovedAt=Date.now();
+  s.lastSpeed=speed;s.lastMovedAt=s.lastFixAt=Date.now();
   coachFix(s,pos);
   checkpointDrive(true);
   if(mph0!=null){s.maxSpeed=mph0;s.speedSamples=[mph0];}
@@ -3974,7 +3984,7 @@ function onPosition(pos){
   if(!activeSession)return;
   const{latitude:lat,longitude:lng,speed,heading,altitude}=pos.coords;
   const mph=toMph(speed);
-  activeSession.lastSpeed=speed;
+  activeSession.lastSpeed=speed;activeSession.lastFixAt=Date.now();   // any fix, moving or not (B49)
   if(speed!=null){
     activeSession.speedSamples.push(mph);
     if(mph>(activeSession.maxSpeed||0))activeSession.maxSpeed=mph;
@@ -4011,6 +4021,11 @@ function onPosition(pos){
   checkStopDetection();
 }
 
+// B49: no fixes at all (tunnel, dead zone) is not a parked car, so silence never ends a drive. A car that had already
+// stood still for two minutes before the silence is parked: some phones stop reporting fixes when they do not move.
+function gpsLost(s){const fix=s.lastFixAt||s.lastMovedAt;return Date.now()-fix>60000&&fix-s.lastMovedAt<2*60000;}
+function endAtLastFix(){const s=activeSession;if(s)stopDrive({endAt:s.lastFixAt||s.lastMovedAt});}
+
 function checkStopDetection(){
   if(!activeSession)return;
   const el=document.getElementById('stop-notice');
@@ -4021,6 +4036,15 @@ function checkStopDetection(){
   if(document.hidden){el.style.display='none';return;}
   const stoppedMs=Date.now()-activeSession.lastMovedAt;
   const stoppedMin=stoppedMs/60000;
+  if(stoppedMin>=5&&gpsLost(activeSession)){
+    const s=activeSession,at=fmtTime(s.lastFixAt||s.lastMovedAt);
+    el.style.display='block';
+    // Written once per silence: the text has no running count, so a screen reader hears it once and the button keeps focus
+    if(!el.querySelector('button'))el.innerHTML=`📡 No GPS signal since ${esc(at)}. Still recording.<button class="btn-outline" style="display:block;margin:8px auto 0" data-click="endAtLastFix">End drive at ${esc(at)}</button>`;
+    if(!s.lostNoticed){s.lostNoticed=true;if(currentView!=='drive')toast('No GPS signal. Your drive is still recording.');}
+    return;
+  }
+  activeSession.lostNoticed=false;
   if(stoppedMin>=10){
     el.style.display='block';
     el.textContent='🛑 No movement for 10 min — stopping drive automatically…';
@@ -4037,7 +4061,7 @@ function checkStopDetection(){
     el.style.display='block';
     el.textContent=`⚠️ No movement for ${Math.floor(stoppedMin)} min — drive will stop in ${minsLeft} min if still idle`;
   } else {
-    el.style.display='none';
+    el.style.display='none';el.textContent='';
   }
 }
 
@@ -4067,7 +4091,8 @@ async function stopDrive({auto=false,endAt=null}={}){
   teardownDriveMap();
   const startMs=new Date(s.startTime).getTime();
   // An auto-stop ends the drive when the car stopped moving, not 10 idle minutes later
-  const endMs=endAt!=null?Math.max(startMs,endAt):auto?Math.max(startMs,Math.min(Date.now(),s.lastMovedAt)):Date.now();
+  const endMs=Math.min(startMs+MAX_DRIVE_MIN*60000,   // B51: a drive left running for days
+    endAt!=null?Math.max(startMs,endAt):auto?Math.max(startMs,Math.min(Date.now(),s.lastMovedAt)):Date.now());
   s.endTime=new Date(endMs).toISOString();
   s.duration=(endMs-startMs)/60000;
   s.distance=routeDistMiles(s.route);
@@ -4076,7 +4101,7 @@ async function stopDrive({auto=false,endAt=null}={}){
   s.route=thinRoute(s.route);   // after the distance, which uses the raw fixes
   applyNightSplit(s);
   const coach=s.coach;   // device-only counts (B35): to rtr_coaching, never on the saved drive
-  for(const k of ['speedSamples','lastSpeed','lastMovedAt','autoStopping','gpsWarned','tappedAt','coach','coachPrev','coachRun'])delete s[k];
+  for(const k of ['speedSamples','lastSpeed','lastMovedAt','lastFixAt','lostNoticed','autoStopping','gpsWarned','tappedAt','coach','coachPrev','coachRun'])delete s[k];
   if(!(s.backfillMin>0))delete s.backfillMin;   // kept when the start was moved back: the detail and prints show it (B44)
   // An accidental Start/Stop tap is not a drive: no history row, no streak, no milestone
   if(s.duration<1&&s.distance<0.05){
@@ -4235,7 +4260,7 @@ function showSessionDetail(id){
       ${Number.isFinite(s.avgSpeed)&&s.avgSpeed>0?`<div class="detail-item"><div class="di-label">Avg Speed</div><div class="di-val">${s.avgSpeed.toFixed(0)} mph</div></div>`:''}
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">From</div><div class="di-val">${esc(s.startLocation?.address||'—')}</div></div>
       <div class="detail-item" style="grid-column:1/-1"><div class="di-label">To</div><div class="di-val">${esc(s.endLocation?.address||'—')}</div></div>
-      ${detailOverlapHTML(s)}
+      ${detailOverlapHTML(s)}${detailLongHTML(s)}
       <div class="detail-item" id="d-recorded" style="grid-column:1/-1"><div class="di-label">Recorded</div><div class="di-val">${esc(recordedHow(s))}</div></div>
       <div class="detail-item" id="d-night-rule" style="grid-column:1/-1"><div class="di-label">Night rule</div><div class="di-val">${esc(nightRule(s))}</div></div>
       ${s.supervisor?`<div class="detail-item" style="grid-column:1/-1"><div class="di-label">Supervisor</div><div class="di-val">👤 ${esc(s.supervisor)}${s.supervisorLicense?' ('+esc(s.supervisorLicense)+')':''}</div></div>`:''}
@@ -4793,13 +4818,14 @@ const SESSION_ID_RE=/^[A-Za-z0-9_-]{1,40}$/;
 function knownTags(tags){return Array.isArray(tags)?tags.filter(t=>typeof t==='string'&&Object.prototype.hasOwnProperty.call(TAG_LABELS,t)):[];}
 function finiteOrDrop(obj,key){if(obj[key]==null)return;const n=Number(obj[key]);if(Number.isFinite(n)&&n>=0)obj[key]=n;else delete obj[key];}
 function capStr(obj,key,max){if(obj[key]==null)return;obj[key]=typeof obj[key]==='string'?obj[key].slice(0,max):'';}
-function cleanImportedSession(s){
+function cleanImportedSession(s,maxMin=MAX_DRIVE_MIN){
   if(!s||typeof s!=='object'||Array.isArray(s))return null;
   if(typeof s.id!=='string'||!SESSION_ID_RE.test(s.id))return null;
   if(typeof s.startTime!=='string'||isNaN(Date.parse(s.startTime)))return null;
-  const duration=Number(s.duration);
+  const long=Number(s.duration)>maxMin,duration=Math.min(Number(s.duration),maxMin);
   if(!Number.isFinite(duration)||duration<=0)return null;
   const out={...s,duration};
+  if(long)out.endTime=new Date(Date.parse(s.startTime)+maxMin*60000).toISOString();   // B51: kept, capped and flagged, never dropped
   if(out.nightMin!=null){const n=Number(out.nightMin);if(Number.isFinite(n))out.nightMin=Math.max(0,Math.min(duration,n));else delete out.nightMin;}
   if(out.distance!=null){const d=Number(out.distance);out.distance=Number.isFinite(d)&&d>=0?d:0;}
   out.tags=knownTags(out.tags);
@@ -5788,6 +5814,7 @@ document.getElementById('manual-modal').addEventListener('click',e=>{if(e.target
 // B46: what changed lately, newest first, each naming what people asked for. Add a line when a release ships
 // something users will notice; keep about ten. Rendered into Help by openHelp; static text, nothing fetched.
 const WHATS_NEW=[
+  {date:'2026-12-23',asked:'Keep my drives safe',text:'Losing the GPS signal no longer ends a drive: it keeps recording and offers to end at the last known point. The app opens within seconds on a weak connection, and a drive over 12 hours is marked so you can check its times.'},
   {date:'2026-12-08',asked:'New York, New Jersey, Kentucky and Pennsylvania forms',text:'Print the NY MV-262, NJ BA-CSD or PA DL-180C certification, each with a supporting log of your drives (PA adds the inclement weather hours), or the KY practice driving log.'},
   {date:'2026-12-08',asked:'Nebraska, Wisconsin and Michigan forms',text:'Print the NE 50-hour certification, the WI HS-303 log and the Michigan supervised driving log. Michigan night now starts 30 minutes after sunset, as its log says.'},
   {date:'2026-12-08',asked:'A Maine log',text:'Print your drives in the layout of the ME MVE-21 driving log, 25 and 24 lines a page, with the parent certification.'},
@@ -6142,7 +6169,7 @@ const ACTIONS={
   suggestSkill:()=>suggestSkill(), toggleTip:el=>toggleTip(el.dataset.arg),
   setSkill:el=>setSkill(el.dataset.arg,el.dataset.status),
   // drive
-  togglePreCheck:el=>togglePreCheck(el), stopDrive:()=>stopDrive(),
+  togglePreCheck:el=>togglePreCheck(el), stopDrive:()=>stopDrive(), endAtLastFix:()=>endAtLastFix(),
   backfillStart:el=>backfillStart(+el.dataset.arg), backfillToggle:el=>{backfillOpen=el.open;},
   resumeActiveDrive:()=>resumeActiveDrive(), saveActiveDrive:()=>saveActiveDrive(), discardActiveDrive:()=>discardActiveDrive(),
   // history
@@ -6245,7 +6272,7 @@ document.addEventListener('visibilitychange', ()=>{
     // Drive timer is timestamp-based so duration stays accurate; GPS will pause on most mobile browsers.
     // GPS was likely paused while hidden, so the last fix says nothing about whether the car
     // stopped: restart the idle clock and let fresh fixes decide
-    activeSession.lastMovedAt=Date.now();
+    activeSession.lastMovedAt=activeSession.lastFixAt=Date.now();
     activeSession.autoStopping=false;
     // Re-render drive panel to show accurate elapsed time
     if(currentView==='drive') renderDrivePanel();
